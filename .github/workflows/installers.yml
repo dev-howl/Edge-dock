@@ -43,6 +43,18 @@ jobs:
         run: node -e "if (require('./package.json').version !== process.env.RELEASE_TAG) process.exit(1)"
       - name: Install dependencies
         run: npm install --no-audit --no-fund
+      - name: Generate the Finder icon with iconutil
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          iconset="$(mktemp -d)/noted.iconset"
+          mkdir "$iconset"
+          for size in 16 32 128 256 512; do
+            doubled=$((size * 2))
+            sips -z "$size" "$size" assets/pin-and-ping.png --out "$iconset/icon_${size}x${size}.png"
+            sips -z "$doubled" "$doubled" assets/pin-and-ping.png --out "$iconset/icon_${size}x${size}@2x.png"
+          done
+          iconutil -c icns "$iconset" -o build/pin-and-ping.icns
       - name: Build installer
         run: npm run dist -- ${{ matrix.arguments }} --publish never
       - name: Verify Windows app architecture
@@ -70,6 +82,24 @@ jobs:
           executable=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Info.plist")
           lipo "$app/MacOS/$executable" -verify_arch x86_64 arm64
           lipo "$app/Frameworks/Electron Framework.framework/Versions/A/Electron Framework" -verify_arch x86_64 arm64
+          icon=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIconFile' "$app/Info.plist")
+          icon="${icon%.icns}.icns"
+          iconutil -c iconset "$app/Resources/$icon" -o "$(mktemp -d)/verified.iconset"
+          codesign --verify --deep --strict "${bundles[0]}"
+          smoke_dir="$(mktemp -d)"
+          ditto "${bundles[0]}" "$smoke_dir/noted.app"
+          "$smoke_dir/noted.app/Contents/MacOS/$executable" >"$smoke_dir/launch.log" 2>&1 &
+          pid=$!
+          for second in {1..10}; do
+            sleep 1
+            if ! kill -0 "$pid" 2>/dev/null; then
+              cat "$smoke_dir/launch.log"
+              echo "Packaged noted exited during startup." >&2
+              exit 1
+            fi
+          done
+          kill "$pid"
+          wait "$pid" || true
       - name: Stage installer
         shell: bash
         run: |

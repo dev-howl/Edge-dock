@@ -1,7 +1,7 @@
 {
   "name": "noted",
-  "productName": "noted.",
-  "version": "0.1.0",
+  "productName": "noted",
+  "version": "0.1.1",
   "description": "noted.",
   "main": "main.js",
   "scripts": {
@@ -15,7 +15,7 @@
   },
   "build": {
     "appId": "com.devhowl.noted",
-    "productName": "noted.",
+    "productName": "noted",
     "artifactName": "noted-${version}-${os}-${arch}.${ext}",
     "files": [
       "main.js",
@@ -34,6 +34,11 @@
     ],
     "mac": {
       "icon": "build/pin-and-ping.icns",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "extendInfo": {
+        "CFBundleDisplayName": "noted."
+      },
       "category": "public.app-category.productivity",
       "target": [
         {

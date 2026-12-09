@@ -33,7 +33,7 @@ xattr -cr "$DEST" 2>/dev/null
 open "$DEST"
 `;
 
-// '/Applications/noted..app/Contents/MacOS/noted.' -> '/Applications/noted..app'
+// '/Applications/noted.app/Contents/MacOS/noted' -> '/Applications/noted.app'
 function macAppBundle(exePath) {
   const match = /^(.*?\.app)\/Contents\/MacOS\/[^/]+$/.exec(String(exePath));
   return match ? match[1] : null;
@@ -142,7 +142,7 @@ function startUpdater(dock) {
   async function prepare(file) {
     if (process.platform !== 'darwin') return { kind: 'win', file };
     const mount = fs.mkdtempSync(path.join(app.getPath('temp'), 'noted-mount-'));
-    const staged = path.join(path.dirname(file), 'noted..app');
+    const staged = path.join(path.dirname(file), 'noted.app');
     try {
       await run('hdiutil', ['attach', file, '-nobrowse', '-readonly', '-noverify', '-mountpoint', mount]);
       const bundle = fs.readdirSync(mount).find(name => name.endsWith('.app'));
@@ -157,7 +157,7 @@ function startUpdater(dock) {
       fs.rmSync(mount, { recursive: true, force: true });
     }
     const current = macAppBundle(app.getPath('exe'));
-    const target = current && !current.includes('/AppTranslocation/') ? current : '/Applications/noted..app';
+    const target = current && !current.includes('/AppTranslocation/') ? current : '/Applications/noted.app';
     let replaceable = true;
     try { fs.accessSync(path.dirname(target), fs.constants.W_OK); } catch { replaceable = false; }
     return { kind: 'mac', file, staged, target, replaceable };
