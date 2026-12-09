@@ -50,11 +50,11 @@ function repositionOverlay() {
   const previous = win.getBounds();
   const next = overlayBounds();
   win.setBounds(next);
-  if (peekZone) {
-    peekZone.left += next.x - previous.x;
-    peekZone.right += next.x - previous.x;
-    peekZone.top += next.y - previous.y;
-    peekZone.bottom += next.y - previous.y;
+  for (const zone of pointerZones) {
+    zone.left += next.x - previous.x;
+    zone.right += next.x - previous.x;
+    zone.top += next.y - previous.y;
+    zone.bottom += next.y - previous.y;
   }
   win.webContents.send('displays-changed', displayOptions());
 }
@@ -236,35 +236,57 @@ ipcMain.on('save', (event, d) => {
 // While the dock is tucked away (peek mode) the overlay ignores the mouse completely, so the
 // page receives no events and idles. The cursor is watched here instead, at a low rate, and
 // hovering the handle wakes the dock whichever app has focus.
-let peekZone = null, peekPoll = null;
+let pointerZones = [], peekPoll = null;
 function stopPeekWatch() {
-  clearInterval(peekPoll);
+  clearTimeout(peekPoll);
   peekPoll = null;
-  peekZone = null;
+  pointerZones = [];
 }
-function watchPeek(zone) {
+function watchPointer(zones, restoreInput = false) {
   stopPeekWatch();
-  if (!zone || !win || win.isDestroyed()) {
+  if (!zones.length || !win || win.isDestroyed()) {
     return;
   }
-  const bounds = win.getBounds(), grow = 8;
-  peekZone = { left: bounds.x + zone.x - grow, top: bounds.y + zone.y - grow, right: bounds.x + zone.x + zone.width + grow, bottom: bounds.y + zone.y + zone.height + grow };
+  const bounds = win.getBounds(), grow = restoreInput ? 0 : 8;
+  pointerZones = zones.map(zone => ({
+    left: bounds.x + zone.x - grow, top: bounds.y + zone.y - grow,
+    right: bounds.x + zone.x + zone.width + grow, bottom: bounds.y + zone.y + zone.height + grow,
+  }));
   win.setIgnoreMouseEvents(true);
-  peekPoll = setInterval(() => {
+  const poll = () => {
     if (!win || win.isDestroyed()) return stopPeekWatch();
-    const p = screen.getCursorScreenPoint(), z = peekZone;
-    if (!z || p.x < z.left || p.x > z.right || p.y < z.top || p.y > z.bottom) return;
+    const p = screen.getCursorScreenPoint();
+    const distance = Math.min(...pointerZones.map(z=>Math.max(z.left-p.x,p.x-z.right,z.top-p.y,p.y-z.bottom,0)));
+    if (distance) {
+      // Favor fast wake-up near the strip and fewer idle wake-ups elsewhere.
+      const near = distance <= 160;
+      const delay = restoreInput ? (near ? 45 : 250) : (process.platform === 'darwin' && !near ? 320 : 120);
+      peekPoll = setTimeout(poll, delay);
+      return;
+    }
     stopPeekWatch();
     win.setIgnoreMouseEvents(false);
-    win.webContents.send('peek-wake');
-  }, 120);
+    win.webContents.send(restoreInput ? 'overlay-input-ready' : 'peek-wake');
+  };
+  if (restoreInput) poll();
+  else peekPoll = setTimeout(poll, 120);
 }
+const validPointerZone = zone => zone && [zone.x, zone.y, zone.width, zone.height].every(Number.isFinite)
+  && zone.width > 0 && zone.height > 0;
 ipcMain.on('peek-zone', (event, zone) => {
   if (event.sender !== win?.webContents) return;
-  const valid = zone && [zone.x, zone.y, zone.width, zone.height].every(Number.isFinite);
-  watchPeek(valid ? zone : null);
+  watchPointer(validPointerZone(zone) ? [zone] : []);
 });
-ipcMain.on('ignore', (_, v) => { if (win && !peekPoll) win.setIgnoreMouseEvents(v, { forward: true }); });
+ipcMain.on('ignore', (event, ignore) => {
+  if (event.sender !== win?.webContents) return;
+  if (!ignore) stopPeekWatch();
+  if (!peekPoll) win.setIgnoreMouseEvents(Boolean(ignore), { forward: true });
+});
+ipcMain.on('overlay-input-zones', (event, zones) => {
+  if (event.sender !== win?.webContents) return;
+  if (!Array.isArray(zones) || zones.length > 10 || !zones.every(validPointerZone)) return;
+  watchPointer(zones, true);
+});
 ipcMain.on('login', (_, v) => app.setLoginItemSettings({ openAtLogin: !!v }));
 ipcMain.on('hide', () => process.platform === 'darwin' && win.blur());
 app.on('will-quit', () => globalShortcut.unregisterAll());

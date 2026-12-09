@@ -47,12 +47,14 @@ jobs:
         if: runner.os == 'macOS'
         shell: bash
         run: |
-          iconset="$(mktemp -d)/noted.iconset"
+          icon_work="$(mktemp -d)"
+          iconset="$icon_work/noted.iconset"
           mkdir "$iconset"
+          swift tools/prepare-mac-icon.swift assets/pin-and-ping.png "$icon_work/noted.png"
           for size in 16 32 128 256 512; do
             doubled=$((size * 2))
-            sips -z "$size" "$size" assets/pin-and-ping.png --out "$iconset/icon_${size}x${size}.png"
-            sips -z "$doubled" "$doubled" assets/pin-and-ping.png --out "$iconset/icon_${size}x${size}@2x.png"
+            sips -z "$size" "$size" "$icon_work/noted.png" --out "$iconset/icon_${size}x${size}.png"
+            sips -z "$doubled" "$doubled" "$icon_work/noted.png" --out "$iconset/icon_${size}x${size}@2x.png"
           done
           iconutil -c icns "$iconset" -o build/pin-and-ping.icns
       - name: Build installer

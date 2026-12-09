@@ -18,6 +18,7 @@
 </defs></svg>
 <div id="col">
   <div id="dock" class="glass" aria-label="noted.">
+    <button id="dock-grip" type="button" aria-label="Move dock up or down" data-tooltip="Drag to move dock"><svg viewBox="0 0 12 7" width="12" height="7" fill="currentColor" aria-hidden="true"><circle cx="2" cy="1.5" r="1"/><circle cx="6" cy="1.5" r="1"/><circle cx="10" cy="1.5" r="1"/><circle cx="2" cy="5.5" r="1"/><circle cx="6" cy="5.5" r="1"/><circle cx="10" cy="5.5" r="1"/></svg></button>
     <div id="items"></div><div class="sep"></div>
     <button class="rnd add find" data-a="search" aria-label="Search" aria-controls="panel" aria-expanded="false" data-tooltip="Search"><svg class="s" width="20" height="20"><use href="#search"/></svg></button>
     <button class="rnd add" data-a="menu" aria-label="Add menu" aria-controls="panel" aria-expanded="false" data-tooltip="Add"><svg class="s" width="20" height="20"><use href="#plus"/></svg></button>
@@ -138,13 +139,29 @@ const deadlineInputValue=note=>{
  return new Date(note.due-deadline.getTimezoneOffset()*60000).toISOString().slice(0,16);
 };
 const deadlineBadge=note=>hasDeadline(note)?`<span class="deadline-badge" role="img" aria-label="${esc(deadlineText(note))}" data-tooltip="${esc(deadlineText(note))}">${ic("clock")}</span>`:"";
-const noteRing=(note,color=note.color,progress=checklistProgress(note.items))=>ring(false,progress.percent,color,deadlineBadge(note),noteIcon(note));
+const reminderRingPercent=(item,now=Date.now())=>item.completedAt?0:Math.max(0,Math.min(100,(item.dueAt-now)/864000));
+const reminderRing=(item,color,icon,badge="")=>ring(false,reminderRingPercent(item),color,badge,icon,true)
+ .replace('<div class="rg',`<div data-ring-due="${item.completedAt?0:Number(item.dueAt)||0}" class="rg`);
+setInterval(()=>{
+ const now=Date.now();
+ for(const ring of document.querySelectorAll("[data-ring-due]")){
+  const percent=reminderRingPercent({dueAt:Number(ring.dataset.ringDue)},now);
+  const fill=ring.querySelector(".v");
+  fill.setAttribute("stroke-dasharray",percent+" 100");
+  fill.setAttribute("visibility",percent?"visible":"hidden");
+ }
+},60000);
+const noteRing=(note,color=note.color,progress=checklistProgress(note.items))=>{
+ const reminder=note.reminderId&&reminderState?.items.find(item=>item.id===note.reminderId);
+ if(reminder)return reminderRing(reminder,color,noteIcon(note),deadlineBadge(note));
+ return ring(false,progress.percent,color,deadlineBadge(note),noteIcon(note),note.kind==="checklist"||progress.total>0);
+};
 const noteIndicators=(note,progress=checklistProgress(note.items))=>[
  progress.total?`${progress.done} of ${progress.total} tasks done`:"",
  deadlineText(note)
 ].filter(Boolean).join(", ");
-function ring(sq,p,c,badge="",icon=sq?"folder":"note"){const sh=sq?'<rect x="3" y="3" width="50" height="50" rx="15"':'<circle cx="28" cy="28" r="25"';
- return `<div class="rg" style="--ring-color:${c}"><svg viewBox="0 0 56 56" ${sq?'':'style="transform:rotate(-90deg)"'}>${sh} class="t" pathLength="100"/>${sh} class="v" pathLength="100" stroke-dasharray="${p} 100" ${p===0?'visibility="hidden"':""} style="stroke:${c};color:${c}"/></svg><svg class="s ic"><use href="#pack-${icon}"/></svg>${badge}</div>`}
+function ring(sq,p,c,badge="",icon=sq?"folder":"note",progressTrack=false){const sh=sq?'<rect x="3" y="3" width="50" height="50" rx="15"':'<circle cx="28" cy="28" r="25"';
+ return `<div class="rg ${progressTrack?"progress-track":""}" style="--ring-color:${c}"><svg viewBox="0 0 56 56" ${sq?'':'style="transform:rotate(-90deg)"'}>${sh} class="t" pathLength="100"/>${sh} class="v" pathLength="100" stroke-dasharray="${p} 100" ${p===0?'visibility="hidden"':""} style="stroke:${c};color:${c}"/></svg><svg class="s ic"><use href="#pack-${icon}"/></svg>${badge}</div>`}
 const motionOff=()=>D.set.lite||matchMedia("(prefers-reduced-motion: reduce)").matches;
 function foldMotion(list,opening,fast=false){
  if(motionOff())return Promise.resolve();
@@ -222,7 +239,9 @@ function dock(){let h="";const expandedFolder=ui.v==="folder"?fold(ui.fid):activ
  const reminderColor=pending[0]?.color||REMINDER_COLOR;
  if(pending.length)colors.push(reminderColor);
  colors.push("#fff");
- $("#peek").innerHTML=colors.map(color=>`<i style="color:${color}"></i>`).join("");
+ const peek=$("#peek");
+ const peekMarkup=colors.map(color=>`<i style="color:${color}"></i>`).join("");
+ if(peek._html!==peekMarkup){peek.innerHTML=peekMarkup;peek._html=peekMarkup}
 }
 const noteRowContents=note=>{
  const progress=checklistProgress(note.items);
@@ -364,7 +383,7 @@ function panel(){const p=$("#panel");const hide=!ui.v||ui.v=="capture";setSurfac
   <div class="image-toolbar"><button class="pill" data-a="add-image">${ic("pack-image")}Add image</button><input id="note-images" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif" multiple hidden><span id="image-status" role="status"></span></div>
   ${ui.expandedNote?`<button class="note-resize" aria-label="Resize writing area. Use arrow keys to adjust width and height." data-tooltip="Resize writing area"><span aria-hidden="true"></span></button>`:""}</article>`;
   const checklist=`<details class="note-disclosure" data-detail="checklist" ${checklistFirst||n.items.length?"open":""}><summary>${ic("check")}<span>Checklist</span>${n.items.length?`<small>${done} of ${n.items.length} done</small>`:""}</summary>
-  ${n.items.map((x,i)=>`<div class="ck ${x.d?'d':''}"><button class="check" data-a="tick" data-i="${i}" aria-label="${esc(x.t)}" role="checkbox" aria-checked="${x.d}">${x.d?ic("check"):""}</button><span>${esc(x.t)}</span><button class="remove" data-a="delitem" data-i="${i}" aria-label="Remove ${esc(x.t)}">×</button></div>`).join("")}
+  ${n.items.map((x,i)=>`<div class="ck ${x.d?'d':''}"><button class="check" data-a="tick" data-i="${i}" aria-label="${esc(x.t)}" role="checkbox" aria-checked="${x.d}">${x.d?ic("check"):""}</button><button class="checklist-label" type="button" data-a="edit-task" data-i="${i}" aria-label="Edit checklist item ${esc(x.t)}">${esc(x.t)}</button><button class="remove" data-a="delitem" data-i="${i}" aria-label="Remove ${esc(x.t)}">×</button></div>`).join("")}
   <input id="add" aria-label="New checklist item" placeholder="Add checklist item… (Enter)"></details>`;
   const linkedReminder=reminderState?.items.find(r=>r.id===n.reminderId);
   const pendingReminder=linkedReminder&&!linkedReminder.completedAt?linkedReminder:null;
@@ -545,7 +564,10 @@ function renderFolderTools(){
  positionFolderTools();
 }
 $("#folder-tools").addEventListener("toggle",positionFolderTools);
-window.addEventListener("resize",()=>{dock();updateTopOffset();positionFolderTools();hideDockTooltip()});
+window.addEventListener("resize",()=>{
+ dock();applyDockPosition();updateTopOffset();positionFolderTools();hideDockTooltip();
+ positionDockActionPanel();reportPeekZone();
+});
 
 const STAGGER=".menu-item,.row,.settings-group,.folder-heading,.folder-preview,.paper,.note-disclosure,.note-title";
 function setPeek(on){
@@ -586,7 +608,7 @@ function openCapture(folder=null,kind="note"){
 function cap(){const c=$("#cap");setSurface(c,ui.v!="capture");if(ui.v!="capture")return;
  const checklist=ui.captureKind==="checklist";
  const types=[["note","Note","note"],["checklist","Checklist","check"]];
- if(ui.captureFolder)types.push(["reminder","Reminder","pack-bell"]);
+ types.push(["reminder","Reminder","pack-bell"]);
  c.innerHTML=`<h3 class="capture-heading">${ic("plus")}Quick capture</h3>
  <form id="capture-form">
   <fieldset class="capture-types"><legend class="sr-only">What to create</legend>
@@ -700,7 +722,7 @@ function render(){
  Object.assign(document.body.dataset,{edge,size});
  if(displayedEdge!==edge){displayedEdge=edge;api.edge?.(edge)}
  document.body.classList.toggle("folder-note-open",Boolean(activeEditorFolder()));applyNoteSize();if(!D.set.peek)setPeek(false);document.body.classList.toggle("blur",D.set.blur);document.body.classList.toggle("lite",Boolean(D.set.lite));$('#col > [data-a="settings"]').classList.toggle("open",ui.v==="settings");$('#col > [data-a="reminder-list"]').classList.toggle("open",ui.v==="reminders"||ui.v==="reminder-edit");document.documentElement.style.setProperty("--glass-opacity",D.set.opacity/100);
- dock();$('[data-a="menu"]').setAttribute("aria-expanded",String(ui.v==="menu"));$('[data-a="search"]').setAttribute("aria-expanded",String(ui.v==="search"));updateTopOffset();panel();
+ dock();applyDockPosition();$('[data-a="menu"]').setAttribute("aria-expanded",String(ui.v==="menu"));$('[data-a="search"]').setAttribute("aria-expanded",String(ui.v==="search"));updateTopOffset();panel();
  if(ui.v==="settings"||ui.v==="search")setOrigin($("#panel"));
  renderFolderTools();
 }
@@ -711,8 +733,10 @@ function updateTopOffset(){
  }
 }
 const dockLayoutObserver=new ResizeObserver(()=>{
+ applyDockPosition();
  updateTopOffset();
  positionDockActionPanel();
+ if(ignoring&&!$("#col").classList.contains("peek"))watchOverlayInput();
 });
 dockLayoutObserver.observe($("#col"));
 dockLayoutObserver.observe($("#items"));
@@ -749,6 +773,7 @@ function open(v,x={},finishCreation=false){
   playEnter(surface);
   if(followsDockAction())surface.classList.add("track-dock-panel");
  }
+ if(ignoring&&!$("#col").classList.contains("peek"))watchOverlayInput();
 }
 // Windows grow out of the tile or button that opened them.
 function followsDockAction(){
@@ -944,6 +969,7 @@ document.addEventListener("click",e=>{const t=e.target.closest("[data-a]");if(!t
   if(item){item.d=!item.d;touch(note);save();render()}
  }
  else if(a=="delitem"){n.items.splice(d.i,1);save();render();panel()}
+ else if(a==="edit-task"){editChecklistEntry(n,Number(d.i),t)}
  else if(a==="expand-note"){flushSave();closeTop()}
  else if(a==="expand-item-title")open("editor",{nid:d.id,expandedNote:true});
  else if(a==="rename-folder")startFolderRename(t);
@@ -1016,13 +1042,13 @@ document.addEventListener("input",e=>{
   if(note){
    note.body=e.target.innerText;
    note.bodyMarkup=cleanNoteMarkup(e.target.innerHTML);
-   touch(note);save();dock();
+   touch(note);save();
   }
   return;
  }
  if(e.target.matches(".note-preview-input")){
   const note=noteById(e.target.dataset.noteId);
-  if(note){note.body=e.target.value;touch(note);save();dock()}
+  if(note){note.body=e.target.value;touch(note);save()}
   return;
  }
  if(e.target.dataset.f==="title"){
@@ -1034,7 +1060,6 @@ document.addEventListener("input",e=>{
   n.body=e.target.value;
   touch(n);
   save();
-  dock();
  }
  if(e.target.id==="glass-opacity"){
   D.set.opacity=Number(e.target.value);
@@ -1043,9 +1068,44 @@ document.addEventListener("input",e=>{
   save();
  }
  if(e.target.id=="q"){ui.q=e.target.value;const p=$("#panel");const i=e.target;panel();const q=$("#q");q.focus();q.setSelectionRange(q.value.length,q.value.length)}});
+function editChecklistEntry(note,index,button){
+ const item=note?.items[index];
+ if(!item)return;
+ const input=document.createElement("input");
+ input.className="checklist-entry-input";
+ input.setAttribute("aria-label","Checklist item text");
+ input.value=item.t;
+ const finish=commit=>{
+  const text=input.value.trim();
+  if(commit&&text&&text!==item.t){
+   item.t=text;
+   touch(note);
+   save();
+   dock();
+  }
+  button.textContent=item.t;
+  button.setAttribute("aria-label","Edit checklist item "+item.t);
+  input.closest(".ck")?.querySelector(".check")?.setAttribute("aria-label",item.t);
+  input.replaceWith(button);
+ };
+ input.addEventListener("blur",()=>finish(true),{once:true});
+ input.addEventListener("keydown",event=>{
+  if(event.isComposing||!["Enter","Escape"].includes(event.key))return;
+  event.preventDefault();
+  event.stopPropagation();
+  if(event.key==="Escape")input.value=item.t;
+  input.blur();
+  button.focus();
+ });
+ button.replaceWith(input);
+ input.select();
+}
 document.addEventListener("keydown",e=>{
  if(e.target.matches(".inline-note-title")&&e.key==="Enter"&&!e.isComposing){
-  e.preventDefault();e.target.blur();return;
+  e.preventDefault();e.target.blur();flushSave();closeTop();return;
+ }
+ if(ui.v==="editor"&&e.key==="Enter"&&!e.isComposing&&(e.ctrlKey||e.metaKey)&&e.target.closest(".note-content")){
+  e.preventDefault();e.target.blur();flushSave();closeTop();return;
  }
  if(e.target.matches("[data-rich-note]")&&(e.ctrlKey||e.metaKey)&&!e.altKey&&!e.isComposing){
   const key=e.key.toLowerCase();
@@ -1083,7 +1143,6 @@ document.addEventListener("keydown",e=>{
  if(e.target.id==="rename-folder"&&(e.key==="Enter"||e.key==="Escape")){
   e.preventDefault();finishFolderRename(e.target,e.key==="Escape",true);return;
  }
- if(e.key==="Enter"&&!e.isComposing&&e.target.matches(".inline-note-title")){e.preventDefault();e.target.blur();flushSave();closeTop();return}
  if(e.target.matches(".note-resize")&&resizeFromKey(e))return;
  if(e.key==="Escape"){
   if($("#image-preview").open){e.preventDefault();closeImagePreview();return}
@@ -1325,6 +1384,54 @@ document.addEventListener("drop",event=>{
 
 let resizing=null;
 let draggingPanel=false;
+let draggingDock=false;
+const dockGrip=$("#dock-grip");
+function dockTravel(){
+ return Math.max(0,innerHeight-$("#col").offsetHeight-16);
+}
+function applyDockPosition(){
+ const rail=$("#col"), fraction=D.set.dockPosition?.[D.set.edge];
+ if(D.set.edge==="top"||!Number.isFinite(fraction)){
+  rail.style.removeProperty("--dock-position");
+  return;
+ }
+ rail.style.setProperty("--dock-position",`${8+dockTravel()*Math.min(1,Math.max(0,fraction))}px`);
+}
+function moveDockTo(top){
+ const travel=dockTravel();
+ D.set.dockPosition={...D.set.dockPosition,[D.set.edge]:travel?Math.min(1,Math.max(0,(top-8)/travel)):0};
+ applyDockPosition();
+ if(ui.v==="settings"||ui.v==="search")setOrigin($("#panel"));
+ else positionDockActionPanel();
+ positionFolderTools();
+}
+dockGrip.addEventListener("pointerdown",event=>{
+ if(event.button!==0||D.set.edge==="top")return;
+ const offset=event.clientY-$("#col").offsetTop;
+ const move=e=>moveDockTo(e.clientY-offset);
+ draggingDock=true;
+ dockGrip.setPointerCapture(event.pointerId);
+ updatePointer(false);
+ dockGrip.addEventListener("pointermove",move);
+ dockGrip.addEventListener("lostpointercapture",()=>{
+  draggingDock=false;
+  dockGrip.removeEventListener("pointermove",move);
+  save();
+  armPeek();
+ },{once:true});
+});
+dockGrip.addEventListener("keydown",event=>{
+ if(!["ArrowUp","ArrowDown","Home"].includes(event.key))return;
+ event.preventDefault();
+ event.stopPropagation();
+ if(event.key==="Home"){
+  if(D.set.dockPosition)delete D.set.dockPosition[D.set.edge];
+  applyDockPosition();
+  if(ui.v==="settings"||ui.v==="search")setOrigin($("#panel"));
+  else positionDockActionPanel();
+ }else moveDockTo($("#col").offsetTop+(event.key==="ArrowUp"?-16:16));
+ save();
+});
 document.addEventListener("pointerdown",event=>{
  const handle=event.target.closest(".panel-drag");
  if(!handle||event.button!==0)return;
@@ -1546,27 +1653,42 @@ dockItemsElement.addEventListener("keydown",event=>{
 });
 // click-through for transparent areas + peek mode
 let ignoring=true;
+document.body.classList.toggle("platform-mac",api.isMac===true);
+function watchOverlayInput(){
+ if($("#col").classList.contains("peek"))return;
+ const controls=[...document.querySelectorAll("#dock, #col > button")];
+ if(ui.v)controls.push($(ui.v==="capture"?"#cap":"#panel"));
+ const popover=$("#folder-tools:popover-open"), image=$("#image-preview[open]");
+ if(popover)controls.push(popover);
+ if(image)controls.push(image);
+ const zones=controls.map(control=>{
+  const {left,top,width,height}=control.getBoundingClientRect();
+  return {x:left,y:top,width,height};
+ }).filter(zone=>zone.width>0&&zone.height>0);
+ if(zones.length)api.overlayInputZones?.(zones);
+}
 function updatePointer(ignore){
  if(ignoring===ignore)return;
  ignoring=ignore;
- api.ignore(ignore);
+ if(ignore){watchOverlayInput();return}
+ api.ignore(false);
 }
 function trackPointer(e){
- if(draggingPanel)return;
+ if(draggingPanel||draggingDock)return;
  const solid=e.target.closest("#dock, #col > button, #peek, #panel, #cap, #folder-tools, #image-preview");
  updatePointer(!solid);
  if(solid)setPeek(false);
 }
 document.addEventListener("mousemove",trackPointer);
 document.addEventListener("pointerover",trackPointer);
-document.addEventListener("mouseleave",()=>{if(!resizing&&!draggingPanel)updatePointer(true)});
+document.addEventListener("mouseleave",()=>{if(!resizing&&!draggingPanel&&!draggingDock)updatePointer(true)});
 let peekTimer=0;
 function armPeek(){
  clearTimeout(peekTimer);peekTimer=0;
  if(!D.set.peek)return;
  peekTimer=setTimeout(()=>{
   peekTimer=0;
-  if(ui.v||draggedDockKey||$("#col:hover")||$("#col:focus-within"))return armPeek();
+  if(ui.v||draggedDockKey||draggingDock||$("#col:hover")||$("#col:focus-within"))return armPeek();
   setPeek(true);
  },1500);
 }
@@ -1575,13 +1697,21 @@ function armPeek(){
 let zoneTimer=0;
 function reportPeekZone(){
  clearTimeout(zoneTimer);
- if(!$("#col").classList.contains("peek")){api.peekZone?.(null);return}
+ if(!$("#col").classList.contains("peek")){
+  if(ignoring)watchOverlayInput();
+  else api.peekZone?.(null);
+  return;
+ }
  zoneTimer=setTimeout(()=>{
   const r=$("#peek").getBoundingClientRect();
   if($("#col").classList.contains("peek"))api.peekZone?.({x:r.left,y:r.top,width:r.width,height:r.height});
  },700);
 }
 api.onPeekWake?.(()=>{ignoring=false;setPeek(false);armPeek()});
+api.onOverlayInputReady?.(()=>{ignoring=false});
+window.addEventListener("focus",()=>{
+ if(ignoring&&!$("#col").classList.contains("peek"))watchOverlayInput();
+});
 // Keep creation forms intact while the user switches apps.
 const noteExportMenu=`<details class="note-export"><summary class="edit-icon" aria-label="Export note" data-tooltip="Export note">${`<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M12 16V3m-4 4 4-4 4 4M5 12v8h14v-8"/></svg>`}</summary><div class="note-export-items glass"><button class="pill" data-a="export-note" data-format="md">Markdown</button><button class="pill" data-a="export-note" data-format="txt">Plain text</button><button class="pill" data-a="export-note" data-format="pdf">PDF</button><span role="status" class="hint"></span></div></details>`;
 let exportingNote=false;
@@ -1623,12 +1753,13 @@ async function exportOpenNote(note,format,button){
 }
 window.addEventListener("blur",()=>{
  if(exportingNote)return;
- if(draggedDockKey||resizing)return;
+ if(draggedDockKey||resizing||draggingDock)return;
  flushSave();
- if(isCreatingItem()||ui.pinned)return;
+ if(isCreatingItem()||ui.pinned){ignoring=true;watchOverlayInput();return}
  if(ui.v)open(null);
  hideFolderTools();
  if(D.set.peek)setPeek(true);
+ else {ignoring=true;watchOverlayInput()}
 });
 armPeek();
 api.onCapture(()=>openCapture());

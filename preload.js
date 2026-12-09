@@ -1,5 +1,6 @@
 const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('api', {
+  isMac: process.platform === 'darwin',
   load: () => ipcRenderer.invoke('load'),
   displayOptions: () => ipcRenderer.invoke('display-options'),
   onDisplaysChanged: callback => ipcRenderer.on('displays-changed', (_, options) => callback(options)),
@@ -20,6 +21,8 @@ contextBridge.exposeInMainWorld('api', {
   reminderPreference: (key, value) => ipcRenderer.invoke('reminder-preference', key, value),
   peekZone: zone => ipcRenderer.send('peek-zone', zone),
   onPeekWake: callback => ipcRenderer.on('peek-wake', () => callback()),
+  overlayInputZones: zones => ipcRenderer.send('overlay-input-zones', zones),
+  onOverlayInputReady: callback => ipcRenderer.on('overlay-input-ready', () => callback()),
   reminderTestNotification: () => ipcRenderer.invoke('reminder-test-notification'),
   reminderAlert: () => ipcRenderer.invoke('reminder-alert'),
   reminderAnswer: (id, action, itemId) => ipcRenderer.invoke('reminder-answer', id, action, itemId),

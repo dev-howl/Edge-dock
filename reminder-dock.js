@@ -75,7 +75,7 @@ function reminderPane() {
   const pending = reminderState?.items.filter(item => !item.completedAt) ?? [];
   const completed = reminderState?.items.filter(item => item.completedAt) ?? [];
   const row = item => `<div class="reminder-row">
-    <button type="button" class="row sm" data-a="edit-reminder" data-id="${item.id}"><span class="rem-glyph">${ic('pack-'+selectedIcon(item,'bell'))}</span><span class="nm">${esc(item.title)}</span>${reminderDot(item)}<em>${esc(reminderDate.format(item.dueAt))}</em></button>
+    <button type="button" class="row sm" data-a="edit-reminder" data-id="${item.id}">${reminderRing(item,item.color||REMINDER_COLOR,selectedIcon(item,'bell'))}<span class="nm">${esc(item.title)}</span>${reminderDot(item)}<em>${esc(reminderDate.format(item.dueAt))}</em></button>
     ${item.completedAt ? '' : `<button type="button" class="edit-icon" data-a="complete-reminder" data-id="${item.id}" aria-label="Complete ${esc(item.title)}" data-tooltip="Complete">${ic('check')}</button>`}
   </div>`;
   const list = !reminderState ? '<p class="hint">Loading reminders…</p>' : pending.map(row).join('') || '<p class="hint">No pending reminders.</p>';

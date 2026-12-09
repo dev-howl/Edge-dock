@@ -59,7 +59,7 @@ svg.s { stroke: currentColor; fill: none; stroke-width: 1.75; stroke-linecap: ro
 #col {
   position: fixed;
   right: var(--dock-inset);
-  top: var(--top);
+  top: var(--dock-position, var(--top));
   width: var(--dock-width);
   max-height: calc(100% - var(--top) - 18px);
   display: flex;
@@ -101,6 +101,29 @@ svg.s { stroke: currentColor; fill: none; stroke-width: 1.75; stroke-linecap: ro
 }
 
 body[data-edge="right"] #dock { border-right-color: transparent; }
+
+#dock-grip {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 14px;
+  flex: none;
+  margin: -7px 0 1px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: rgb(255 255 255 / .42);
+  cursor: grab;
+  touch-action: none;
+}
+#dock-grip:is(:hover,:focus-visible,:active) {
+  background: rgb(255 255 255 / .10);
+  color: white;
+  filter: drop-shadow(0 0 4px rgb(255 255 255 / .35));
+}
+#dock-grip:active { cursor: grabbing; }
+body[data-edge="top"] #dock-grip { display: none; }
 
 #items {
   display: grid;
@@ -251,6 +274,9 @@ kbd { color: var(--text); font: inherit; font-weight: 700; }
 .ck { display: flex; align-items: start; gap: 9px; margin: 5px 0; padding: 4px 0; }
 .ck span { flex: 1; padding-top: 1px; }
 .ck.d span { text-decoration: line-through; color: var(--muted); }
+.ck .checklist-label { flex: 1; min-width: 0; padding: 1px 0; border: 0; background: transparent; color: inherit; text-align: left; overflow-wrap: anywhere; cursor: text; }
+.ck.d .checklist-label { text-decoration: line-through; color: var(--muted); }
+.ck .checklist-entry-input { flex: 1; min-width: 0; }
 .check { display: grid; place-items: center; width: 21px; height: 21px; padding: 0; flex: none; border: 1.5px solid #f0dcef; border-radius: 50%; }
 .check svg { width: 13px; height: 13px; }
 .ck.d .check { background: #e7e7e7; border-color: #e7e7e7; color: #242424; }
@@ -893,6 +919,11 @@ body[data-edge="top"] #panel[data-view="editor"] { width: min(var(--note-width,v
   #dock > .add::before { animation: none; }
 }
 
+/* Keep the glass tint on macOS without recompositing a live blur during edits. */
+body.platform-mac .glass { backdrop-filter: none; }
+body.platform-mac #dock > .add::before { animation: none; }
+body.platform-mac #col:not(.peek):not(.reveal) { will-change: auto; }
+
 .note-content { padding-inline: 16px; }
 .note-content > .note-title { margin-bottom: 11px; gap: 10px; }
 .note-title > h3 { font-size: 19px; font-weight: 650; letter-spacing: -.015em; }
@@ -936,7 +967,8 @@ body[data-edge="top"] #panel[data-view="editor"] { width: min(var(--note-width,v
   overflow: hidden;
 }
 .folder-preview-heading { width: 100%; }
-.folder-split .rg .t, #dock .folder-note-tile .rg .t { stroke: var(--ring-color); }
+.folder-split .rg:not(.progress-track) .t, #dock .folder-note-tile .rg:not(.progress-track) .t { stroke: var(--ring-color); }
+.folder-split .rg.progress-track .t, .reminder-row .rg.progress-track .t { stroke: color-mix(in srgb, var(--ring-color) 33%, transparent); }
 .preview-progress { flex: none; white-space: nowrap; font-size: 10px; }
 .preview-checklist {
   display: grid;
