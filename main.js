@@ -200,6 +200,11 @@ ipcMain.handle('read-clipboard-image', event => {
   const image = clipboard.readImage();
   return image.isEmpty() ? null : image.toPNG().toString('base64');
 });
+ipcMain.handle('copy-checklist-text', (event, text) => {
+  if (event.sender !== win?.webContents || typeof text !== 'string' || !text) return false;
+  clipboard.writeText(text);
+  return true;
+});
 ipcMain.handle('copy-clipboard-image', (event, source) => {
   if (event.sender !== win?.webContents || typeof source !== 'string' || !source.startsWith('data:image/png;base64,')) return false;
   const image = nativeImage.createFromDataURL(source);

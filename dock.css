@@ -1141,6 +1141,7 @@ body[data-edge="top"] #items .it[data-drop-position="after"]::after { left: auto
 .reminder-schedule input:disabled { opacity: .45; }
 
 .note-title-actions { display: flex; align-items: center; flex: none; gap: 5px; }
+.note-title-actions [data-a="copy-checklist"].copied { background: rgb(255 255 255 / .22); }
 .note-export { position: relative; z-index: 2; }
 .note-export > summary { list-style: none; cursor: pointer; }
 .note-export > summary svg { width: 14px; height: 14px; flex: none; }

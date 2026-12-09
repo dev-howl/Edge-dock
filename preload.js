@@ -8,6 +8,7 @@ contextBridge.exposeInMainWorld('api', {
   appIconVisibilityLabel: () => ipcRenderer.invoke('app-icon-visibility-label'),
   readClipboardImage: () => ipcRenderer.invoke('read-clipboard-image'),
   copyClipboardImage: source => ipcRenderer.invoke('copy-clipboard-image', source),
+  copyChecklistText: text => ipcRenderer.invoke('copy-checklist-text', text),
   save: (d) => ipcRenderer.send('save', d),
   ignore: (v) => ipcRenderer.send('ignore', v),
   login: (v) => ipcRenderer.send('login', v),

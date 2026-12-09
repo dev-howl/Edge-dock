@@ -377,7 +377,7 @@ function panel(){const p=$("#panel");const hide=!ui.v||ui.v=="capture";setSurfac
  if(ui.v=="editor"){const n=noteById(ui.nid);if(n){const done=n.items.filter(x=>x.d).length;
   const checklistFirst=n.kind==="checklist";
   const back=activeEditorFolder()?`<button class="pill folder-back" data-a="back-to-folder" aria-label="Back to folder"><span aria-hidden="true">‹</span>${ic("pack-"+folderIcon(activeEditorFolder()))}<span class="nm">${esc(activeEditorFolder().title)}</span></button>`:"";
-  const title=`<header class="paper-heading note-title"><button type="button" class="note-glyph item-icon-button" data-a="item-appearance" popovertarget="folder-tools" data-id="${n.id}" aria-label="Item appearance" data-tooltip="Item appearance">${ic("pack-"+noteIcon(n))}</button><h3><input class="ttl inline-note-title" aria-label="Item title" data-f="title" value="${esc(n.title)}"></h3>${n.folder?"":itemColorDot(n.color)}<div class="note-title-actions">${ui.expandedNote?noteExportMenu:""}${pinButton()}${ui.expandedNote?dragButton:""}<button class="edit-icon" type="button" data-a="expand-note" aria-pressed="${Boolean(ui.expandedNote)}" aria-label="Done" data-tooltip="Save and close">${ic("check")}</button></div></header>`;
+  const title=`<header class="paper-heading note-title"><button type="button" class="note-glyph item-icon-button" data-a="item-appearance" popovertarget="folder-tools" data-id="${n.id}" aria-label="Item appearance" data-tooltip="Item appearance">${ic("pack-"+noteIcon(n))}</button><h3><input class="ttl inline-note-title" aria-label="Item title" data-f="title" value="${esc(n.title)}"></h3>${n.folder?"":itemColorDot(n.color)}<div class="note-title-actions">${ui.expandedNote?noteExportMenu:""}${checklistFirst?copyChecklistButton(n.items.length):""}${pinButton()}${ui.expandedNote?dragButton:""}<button class="edit-icon" type="button" data-a="expand-note" aria-pressed="${Boolean(ui.expandedNote)}" aria-label="Done" data-tooltip="Save and close">${ic("check")}</button></div></header>`;
   const writing=`<article class="paper">${noteBodyEditor(n,'id="note-body" aria-label="Note text"')}
   ${(n.images??[]).length?`<div class="note-images">${n.images.map(image=>`<figure><button class="image-thumbnail" type="button" data-a="preview-image" data-id="${esc(image.id)}" aria-label="Preview ${esc(image.name)}" data-tooltip="Double-click to preview"><img src="${esc(image.src)}" alt="" draggable="false"></button><button class="remove" data-a="remove-image" data-id="${esc(image.id)}" aria-label="Remove ${esc(image.name)}" data-tooltip="Remove image">×</button></figure>`).join("")}</div>`:""}
   <div class="image-toolbar"><button class="pill" data-a="add-image">${ic("pack-image")}Add image</button><input id="note-images" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif" multiple hidden><span id="image-status" role="status"></span></div>
@@ -903,6 +903,7 @@ document.addEventListener("click",e=>{const t=e.target.closest("[data-a]");if(!t
  const fromDock=Boolean(t.closest("#items"));
  if(isCreatingItem()&&!t.closest(ui.v==="capture"?"#cap":"#panel"))return;
  if(a==="pin-panel"){ui.pinned=!ui.pinned;t.setAttribute("aria-pressed",String(ui.pinned));return}
+ if(a==="copy-checklist"){void copyChecklist(n,t);return}
  if(a==="export-note"){void exportOpenNote(n,d.format,t);return}
  if(a==="cancel-add"){
   if(ui.v==="reminder-edit")open("reminders",{},true);
@@ -1068,6 +1069,21 @@ document.addEventListener("input",e=>{
   save();
  }
  if(e.target.id=="q"){ui.q=e.target.value;const p=$("#panel");const i=e.target;panel();const q=$("#q");q.focus();q.setSelectionRange(q.value.length,q.value.length)}});
+function copyChecklistButton(count){
+ return `<button class="edit-icon" type="button" data-a="copy-checklist" aria-label="Copy checklist items" data-tooltip="Copy list" ${count?"":"disabled"}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2"/></svg></button><span class="sr-only checklist-copy-status" role="status"></span>`;
+}
+async function copyChecklist(note,button){
+ if(!note?.items.length)return;
+ const text=note.items.map(item=>"• "+item.t.replace(/\s*\r?\n\s*/g," ")).join("\n");
+ const status=button.nextElementSibling;
+ try{
+  if(!await api.copyChecklistText(text))throw new Error("Clipboard unavailable");
+  status.textContent="Checklist copied.";
+  button.classList.add("copied");
+  clearTimeout(button._copyTimer);
+  button._copyTimer=setTimeout(()=>button.classList.remove("copied"),900);
+ }catch{status.textContent="Could not copy the checklist."}
+}
 function editChecklistEntry(note,index,button){
  const item=note?.items[index];
  if(!item)return;
