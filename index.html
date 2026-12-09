@@ -139,18 +139,22 @@ const deadlineInputValue=note=>{
  return new Date(note.due-deadline.getTimezoneOffset()*60000).toISOString().slice(0,16);
 };
 const deadlineBadge=note=>hasDeadline(note)?`<span class="deadline-badge" role="img" aria-label="${esc(deadlineText(note))}" data-tooltip="${esc(deadlineText(note))}">${ic("clock")}</span>`:"";
-const reminderRingPercent=(item,now=Date.now())=>item.completedAt?0:Math.max(0,Math.min(100,(item.dueAt-now)/864000));
+const reminderRingPercent=(item,now=Date.now())=>{
+ if(item.completedAt)return 0;
+ const start=Number.isFinite(item.scheduledAt)?item.scheduledAt:item.dueAt-86400000;
+ return Math.max(0,Math.min(100,100*(now-start)/Math.max(1,item.dueAt-start)));
+};
 const reminderRing=(item,color,icon,badge="")=>ring(false,reminderRingPercent(item),color,badge,icon,true)
- .replace('<div class="rg',`<div data-ring-due="${item.completedAt?0:Number(item.dueAt)||0}" class="rg`);
+ .replace('<div class="rg',`<div ${item.completedAt?"":`data-ring-due="${Number(item.dueAt)||0}" data-ring-start="${Number(item.scheduledAt)||""}"`} class="rg`);
 setInterval(()=>{
  const now=Date.now();
  for(const ring of document.querySelectorAll("[data-ring-due]")){
-  const percent=reminderRingPercent({dueAt:Number(ring.dataset.ringDue)},now);
+  const percent=reminderRingPercent({dueAt:Number(ring.dataset.ringDue),scheduledAt:ring.dataset.ringStart?Number(ring.dataset.ringStart):undefined},now);
   const fill=ring.querySelector(".v");
   fill.setAttribute("stroke-dasharray",percent+" 100");
   fill.setAttribute("visibility",percent?"visible":"hidden");
  }
-},60000);
+},2000);
 const noteRing=(note,color=note.color,progress=checklistProgress(note.items))=>{
  const reminder=note.reminderId&&reminderState?.items.find(item=>item.id===note.reminderId);
  if(reminder)return reminderRing(reminder,color,noteIcon(note),deadlineBadge(note));
@@ -237,6 +241,13 @@ function dock(){let h="";const expandedFolder=ui.v==="folder"?fold(ui.fid):activ
  const colors=entries.filter(entry=>entry.kind!=="divider").map(({item})=>item.color);
  const pending=reminderState?.items.filter(item=>!item.completedAt)??[];
  const reminderColor=pending[0]?.color||REMINDER_COLOR;
+ const bell=$('#col > [data-a="reminder-list"]');
+ const nextReminder=pending.find(item=>item.dueAt>Date.now())??pending[0];
+ const bellKey=nextReminder?JSON.stringify([nextReminder.id,nextReminder.dueAt,nextReminder.scheduledAt,nextReminder.color]):"";
+ if(bell._ringKey!==bellKey){
+  bell.innerHTML=nextReminder?reminderRing(nextReminder,nextReminder.color||REMINDER_COLOR,"bell"):ic("pack-bell");
+  bell._ringKey=bellKey;
+ }
  if(pending.length)colors.push(reminderColor);
  colors.push("#fff");
  const peek=$("#peek");
@@ -249,6 +260,13 @@ const noteRowContents=note=>{
 };
 const dragButton='<button class="edit-icon panel-drag" type="button" aria-label="Drag window" data-tooltip="Drag window">⠿</button>';
 const pinButton=()=>`<button class="edit-icon panel-pin" type="button" data-a="pin-panel" aria-pressed="${Boolean(ui.pinned)}" aria-label="Keep window open when switching apps">${ic("pack-pin")}</button>`;
+function deletePreviewButton(action,id,kind){
+ return `<button class="edit-icon preview-delete" type="button" data-a="${action}" data-id="${esc(id)}" aria-label="Delete ${kind}" data-tooltip="Delete ${kind}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16m-10 4v6m4-6v6M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button>`;
+}
+function openItemEditor(id,focusWriting=false){
+ open("editor",{nid:id});
+ if(focusWriting&&ui.v==="editor"&&ui.expandedNote)$("#note-body")?.focus({preventScroll:true});
+}
 const itemColorDot=color=>/^#[\da-f]{6}$/i.test(color)?`<span class="item-color-dot" style="--item-color:${color}" aria-hidden="true"></span>`:"";
 function cleanNoteMarkup(html){
  const source=document.createElement("template");
@@ -352,9 +370,9 @@ function panel(){const p=$("#panel");const hide=!ui.v||ui.v=="capture";setSurfac
    h=`<h3 class="folder-heading">${folderToolsButton(folder)}${folderNameControl(folder)}${itemColorDot(folder.color)}<small>${notes.length} ${notes.length===1?"note":"notes"}</small><span class="folder-actions">${dragButton}<button class="pill" data-a="folder-capture" data-id="${folder.id}">${ic("plus")}Add item</button></span></h3>
     ${selected?`<div class="folder-split">
      <div class="folder-note-list" aria-label="Folder notes">${notes.map(note=>`<button class="row sm ${note.id===selected.id?"selected":""}" data-a="preview-note" data-id="${note.id}" draggable="true" data-order-key="note:${note.id}" aria-pressed="${note.id===selected.id}">${noteRowContents(note)}</button>`).join("")}</div>
-     <article class="folder-preview plain-note-preview" data-a="${isChecklist?"note":"edit-folder-note"}" data-id="${selected.id}">
-      <header class="folder-preview-heading sm"><button type="button" class="item-icon-button" data-a="item-appearance" popovertarget="folder-tools" data-id="${selected.id}" aria-label="Item appearance" data-tooltip="Item appearance">${noteRing(selected,selected.color)}</button><button type="button" class="ttl item-name" data-a="expand-item-title" data-id="${selected.id}" data-tooltip="Open expanded editor">${esc(selected.title)}</button>${isChecklist?`<small class="preview-progress">${done} of ${checklist.length} done</small>`:""}${pinButton()}</header>
-      <div class="folder-preview-content">${linked?previewReminder:""}${isChecklist?previewTasks:""}${(!isChecklist&&!linked)||selected.body?previewWriting:""}${!isChecklist?previewTasks:""}</div>
+     <article class="folder-preview plain-note-preview" data-a="edit-folder-note" data-id="${selected.id}">
+      <header class="folder-preview-heading sm"><button type="button" class="item-icon-button" data-a="item-appearance" popovertarget="folder-tools" data-id="${selected.id}" aria-label="Item appearance" data-tooltip="Item appearance">${noteRing(selected,selected.color)}</button><button type="button" class="ttl item-name" data-a="expand-item-title" data-id="${selected.id}" data-tooltip="Open expanded editor">${esc(selected.title)}</button>${isChecklist?`<small class="preview-progress">${done} of ${checklist.length} done</small>`:""}${pinButton()}${deletePreviewButton("delnote",selected.id,isChecklist?"checklist":linked?"reminder":"note")}</header>
+      <div class="folder-preview-content">${linked?previewReminder:""}${isChecklist?previewTasks:""}${previewWriting}${!isChecklist?previewTasks:""}</div>
       <button class="preview-expand" type="button" data-a="expand-folder-note" data-id="${selected.id}" aria-label="${isChecklist||linked?"Open":"Expand"} ${D.set.blur?"item":esc(selected.title)}" data-tooltip="${isChecklist||linked?"Open editor":"Open expanded editor"}">${ic(isChecklist||linked?"edit":"expand")}</button>
      </article>
     </div>`:'<div class="hint">Add a note or drag one onto this folder.</div>'}`;
@@ -377,7 +395,7 @@ function panel(){const p=$("#panel");const hide=!ui.v||ui.v=="capture";setSurfac
  if(ui.v=="editor"){const n=noteById(ui.nid);if(n){const done=n.items.filter(x=>x.d).length;
   const checklistFirst=n.kind==="checklist";
   const back=activeEditorFolder()?`<button class="pill folder-back" data-a="back-to-folder" aria-label="Back to folder"><span aria-hidden="true">‹</span>${ic("pack-"+folderIcon(activeEditorFolder()))}<span class="nm">${esc(activeEditorFolder().title)}</span></button>`:"";
-  const title=`<header class="paper-heading note-title"><button type="button" class="note-glyph item-icon-button" data-a="item-appearance" popovertarget="folder-tools" data-id="${n.id}" aria-label="Item appearance" data-tooltip="Item appearance">${ic("pack-"+noteIcon(n))}</button><h3><input class="ttl inline-note-title" aria-label="Item title" data-f="title" value="${esc(n.title)}"></h3>${n.folder?"":itemColorDot(n.color)}<div class="note-title-actions">${ui.expandedNote?noteExportMenu:""}${checklistFirst?copyChecklistButton(n.items.length):""}${pinButton()}${ui.expandedNote?dragButton:""}<button class="edit-icon" type="button" data-a="expand-note" aria-pressed="${Boolean(ui.expandedNote)}" aria-label="Done" data-tooltip="Save and close">${ic("check")}</button></div></header>`;
+  const title=`<header class="paper-heading note-title"><button type="button" class="note-glyph item-icon-button" data-a="item-appearance" popovertarget="folder-tools" data-id="${n.id}" aria-label="Item appearance" data-tooltip="Item appearance">${ic("pack-"+noteIcon(n))}</button><h3><input class="ttl inline-note-title" aria-label="Item title" data-f="title" value="${esc(n.title)}"></h3>${n.folder?"":itemColorDot(n.color)}<div class="note-title-actions">${ui.expandedNote?noteExportMenu:""}${checklistFirst?copyChecklistButton(n.items.length):""}${pinButton()}${deletePreviewButton("delnote",n.id,checklistFirst?"checklist":n.reminderId?"reminder":"note")}${ui.expandedNote?dragButton:""}<button class="edit-icon" type="button" data-a="expand-note" aria-pressed="${Boolean(ui.expandedNote)}" aria-label="Done" data-tooltip="Save and close">${ic("check")}</button></div></header>`;
   const writing=`<article class="paper">${noteBodyEditor(n,'id="note-body" aria-label="Note text"')}
   ${(n.images??[]).length?`<div class="note-images">${n.images.map(image=>`<figure><button class="image-thumbnail" type="button" data-a="preview-image" data-id="${esc(image.id)}" aria-label="Preview ${esc(image.name)}" data-tooltip="Double-click to preview"><img src="${esc(image.src)}" alt="" draggable="false"></button><button class="remove" data-a="remove-image" data-id="${esc(image.id)}" aria-label="Remove ${esc(image.name)}" data-tooltip="Remove image">×</button></figure>`).join("")}</div>`:""}
   <div class="image-toolbar"><button class="pill" data-a="add-image">${ic("pack-image")}Add image</button><input id="note-images" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif" multiple hidden><span id="image-status" role="status"></span></div>
@@ -399,7 +417,6 @@ function panel(){const p=$("#panel");const hide=!ui.v||ui.v=="capture";setSurfac
   <label class="note-edit-field">Folder<select data-f="folder"><option value="">No folder</option>${D.folders.map(f=>`<option value="${f.id}" ${n.folder==f.id?'selected':''}>${esc(f.title)}</option>`).join("")}</select></label>
   <label class="deadline-field">${ic("clock")}<span>Deadline</span><input type="datetime-local" data-f="due" value="${deadlineInputValue(n)}"></label>
   <div class="note-edit-color"><span>Color</span>${swatches("ncolor",n.color)}</div>
-  <button type="button" class="pill danger" data-a="delnote">${checklistFirst?"Delete checklist":"Delete note"}</button>
   </section></details>`;
   const view=checklistFirst?`${title}${checklist}<details class="note-disclosure" data-detail="writing"><summary>${ic("note")}<span>Notes and images</span></summary>${writing}</details>${reminder}`:`${title}${writing}${checklist}${reminder}`;
   h=`<div class="note-content">${back}${view}${details}</div>
@@ -711,7 +728,6 @@ function resetSettingsTimer(){
  clearTimeout(settingsIdleTimer);
  if(ui.v==="settings")settingsIdleTimer=setTimeout(dismissSettings,SETTINGS_IDLE_MS);
 }
-window.addEventListener("blur",dismissSettings);
 for(const eventName of ["pointermove","pointerdown","wheel","keydown","input"]){
  document.addEventListener(eventName,event=>{
   if(ui.v==="settings"&&event.target.closest("#panel, [data-a=settings]"))resetSettingsTimer();
@@ -960,8 +976,14 @@ document.addEventListener("click",e=>{const t=e.target.closest("[data-a]");if(!t
  else if(a==="update-open")void api.updateOpen?.();
  else if(a==="folder-capture")openCapture(d.id);
  else if(a==="preview-note"){ui.previewId=d.id;render()}
- else if(a==="edit-folder-note")$(".note-preview-input")?.focus();
- else if(a==="expand-folder-note")open("editor",{nid:d.id,expandedNote:true});
+ else if(a==="edit-folder-note"){
+  const writing=t.querySelector(".note-preview-input");
+  if(!writing||writing.contains(e.target))return;
+  writing.focus();
+  if(writing instanceof HTMLTextAreaElement)writing.setSelectionRange(writing.value.length,writing.value.length);
+  else getSelection()?.collapse(writing,writing.childNodes.length);
+ }
+ else if(a==="expand-folder-note")openItemEditor(d.id,true);
  else if(a==="back-to-folder")open("folder",{fid:n.folder,previewId:n.id});
  else if(a=="newfolder"){const f={id:id(),title:"New folder",icon:"folder",color:C[D.folders.length%C.length]};D.folders.push(f);save();open("folder",{fid:f.id})}
  else if(a==="preview-tick"||a==="tick"){
@@ -989,6 +1011,7 @@ document.addEventListener("click",e=>{const t=e.target.closest("[data-a]");if(!t
  else if(a==="copy-preview-image")void copyPreviewImage(t);
  else if(a==="remove-image"){n.images=n.images.filter(image=>image.id!==d.id);touch(n);save();render()}
  else if(a==="delnote"){
+  const n=noteById(d.id??ui.nid);
   if(!n)return;
   const folder=fold(n.folder);
   const visible=dockItems().filter(entry=>entry.kind==="note").map(entry=>entry.item);
@@ -1028,6 +1051,13 @@ document.addEventListener("change",e=>{
   const reminder=e.target.value==="reminder";
   const schedule=$("#capture-reminder-fields");
   schedule.hidden=schedule.disabled=!reminder;
+  if(reminder){
+   const [date,time]=reminderDateFields();
+   const dateField=schedule.querySelector('[name="date"]');
+   const timeField=schedule.querySelector('[name="time"]');
+   if(!dateField.value)dateField.value=date;
+   if(!timeField.value)timeField.value=time;
+  }
   $("#ct").placeholder=reminder?"Reminder title":checklist?"Checklist title":"Note title";
   $("#capture-text").placeholder=reminder?"Reminder details…":checklist?"One checklist item per line":"Write a note…";
   $("#capture-text").setAttribute("aria-label",reminder?"Reminder details":checklist?"Checklist items":"Note text");
@@ -1701,12 +1731,13 @@ document.addEventListener("mouseleave",()=>{if(!resizing&&!draggingPanel&&!dragg
 let peekTimer=0;
 function armPeek(){
  clearTimeout(peekTimer);peekTimer=0;
- if(!D.set.peek)return;
+ if(!D.set.peek||document.hasFocus())return;
  peekTimer=setTimeout(()=>{
   peekTimer=0;
-  if(ui.v||draggedDockKey||draggingDock||$("#col:hover")||$("#col:focus-within"))return armPeek();
+  if(document.hasFocus())return;
+  if(ui.v||draggedDockKey||draggingDock||$("#col:hover"))return armPeek();
   setPeek(true);
- },1500);
+ },3000);
 }
 // Peek mode: tell the main process where the handle is, so hovering it wakes the dock even
 // when another app has focus (the OS stops forwarding mouse moves to an unfocused window).
@@ -1767,15 +1798,26 @@ async function exportOpenNote(note,format,button){
   exportingNote=false;
  }
 }
+let focusLossTimer;
+window.addEventListener("focus",()=>{
+ clearTimeout(focusLossTimer);
+ clearTimeout(peekTimer);
+ setPeek(false);
+});
 window.addEventListener("blur",()=>{
  if(exportingNote)return;
- if(draggedDockKey||resizing||draggingDock)return;
+ if(draggedDockKey||resizing||draggingDock||draggingPanel)return;
+ clearTimeout(peekTimer);
  flushSave();
  if(isCreatingItem()||ui.pinned){ignoring=true;watchOverlayInput();return}
- if(ui.v)open(null);
- hideFolderTools();
- if(D.set.peek)setPeek(true);
- else {ignoring=true;watchOverlayInput()}
+ ignoring=true;watchOverlayInput();
+ clearTimeout(focusLossTimer);
+ focusLossTimer=setTimeout(()=>{
+  if(document.hasFocus()||exportingNote||isCreatingItem()||ui.pinned||draggingPanel||draggingDock||resizing||draggedDockKey)return;
+  if(ui.v)open(null);
+  hideFolderTools();
+  if(D.set.peek)setPeek(true);
+ },3000);
 });
 armPeek();
 api.onCapture(()=>openCapture());

@@ -12,6 +12,14 @@ test('the renderer entry point ends at the HTML closing tag', () => {
   for (const [, source] of scripts) new vm.Script(source);
 });
 
+test('a five-minute reminder fills its ring over those five minutes', () => {
+  const source = html.match(/const reminderRingPercent=[\s\S]*?\n};/)[0];
+  const context = vm.createContext({ reminder: { scheduledAt: 1000, dueAt: 301000 } });
+  const percent = vm.runInContext(source + '\nreminderRingPercent(reminder, 151000)', context);
+  assert.equal(percent, 50);
+  assert.equal(vm.runInContext('reminderRingPercent(reminder, 301000)', context), 100);
+});
+
 test('empty and populated folders render panel contents with a drag control', () => {
   const script = html.match(/<script>([\s\S]*?)<\/script>/i)[1];
   const panelSource = script.slice(script.indexOf('function panel()'), script.indexOf('let pingAudio;'));
@@ -36,6 +44,7 @@ test('empty and populated folders render panel contents with a drag control', ()
     noteRowContents: note => note.title,
     noteRing: () => '',
     pinButton: () => '',
+    deletePreviewButton: () => '',
     esc: value => value,
   });
   vm.runInContext(dragSource + '\n' + panelSource, context);

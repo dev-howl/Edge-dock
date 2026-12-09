@@ -10,7 +10,7 @@ async function refreshReminderState() {
 }
 
 function reminderDateFields(timestamp) {
-  const date = new Date(timestamp ?? Date.now() + 60 * 60_000);
+  const date = new Date(timestamp ?? Date.now());
   const local = new Date(+date - date.getTimezoneOffset() * 60_000).toISOString();
   return [local.slice(0, 10), local.slice(11, 16)];
 }
@@ -36,7 +36,7 @@ function reminderPane() {
     const item = reminderState?.items.find(entry => entry.id === ui.reminderId);
     const [date, time] = reminderDateFields(item?.dueAt);
     const icon = item ? selectedIcon(item, 'bell') : 'bell';
-    return `<h3 class="settings-heading"><button class="item-icon-button" type="button" data-a="expand-reminder" aria-label="Focus reminder title" data-tooltip="Edit title">${ic('pack-'+icon)}</button>${item ? 'Edit reminder' : 'New reminder'}</h3>
+    return `<h3 class="settings-heading"><button class="item-icon-button" type="button" data-a="expand-reminder" aria-label="Focus reminder title" data-tooltip="Edit title">${ic('pack-'+icon)}</button>${item ? 'Edit reminder' : 'New reminder'}${item ? `<span class="reminder-title-actions">${deletePreviewButton('remove-reminder',item.id,'reminder')}</span>` : ''}</h3>
       <form id="reminder-form">
         <section class="settings-group reminder-group" aria-labelledby="reminder-details">
           <h4 id="reminder-details">Reminder details</h4>
@@ -65,7 +65,6 @@ function reminderPane() {
           </div>
         </section>
         <div class="reminder-pane-actions">
-          ${item ? `<button type="button" class="pill danger" data-a="remove-reminder" data-id="${item.id}">Delete</button>` : ''}
           <button type="button" class="pill" data-a="${item ? 'reminder-list' : 'cancel-add'}">Cancel</button>
           <button type="submit" class="pill reminder-primary">Save reminder</button>
         </div>

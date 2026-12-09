@@ -153,7 +153,10 @@ class Reminders {
       this.state.items.push(item);
     }
     const previous = alarmTimes(item);
-    if (item.dueAt !== input.dueAt) item.repeatDay = new Date(input.dueAt).getDate();
+    if (item.dueAt !== input.dueAt) {
+      item.repeatDay = new Date(input.dueAt).getDate();
+      item.scheduledAt = Date.now();
+    }
     if (repeatModes.includes(input.repeat)) item.repeat = input.repeat;
     Object.assign(item, { title, details: String(input.details ?? '').slice(0, 2000), dueAt: input.dueAt, alarms: extra });
     if (/^#[0-9a-f]{6}$/i.test(input.color)) item.color = input.color;
@@ -210,7 +213,7 @@ class Reminders {
     const id = randomUUID();
     item.nextOccurrenceId = id;
     this.state.items.push({
-      ...item, id, dueAt, completedAt: null, nextOccurrenceId: undefined, seriesId: item.seriesId ?? item.id,
+      ...item, id, dueAt, scheduledAt: now, completedAt: null, nextOccurrenceId: undefined, seriesId: item.seriesId ?? item.id,
       alarms: item.alarms.map(at => dueAt + (at - item.dueAt)),
       notifiedTimes: [], snoozes: [],
     });
