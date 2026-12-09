@@ -34,7 +34,7 @@
     ],
     "mac": {
       "icon": "build/pin-and-ping.icns",
-      "identity": "-",
+      "identity": null,
       "hardenedRuntime": false,
       "extendInfo": {
         "CFBundleDisplayName": "noted."

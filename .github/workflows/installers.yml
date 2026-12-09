@@ -56,7 +56,17 @@ jobs:
           done
           iconutil -c icns "$iconset" -o build/pin-and-ping.icns
       - name: Build installer
+        if: runner.os != 'macOS'
         run: npm run dist -- ${{ matrix.arguments }} --publish never
+      - name: Build and sign the Universal macOS bundle
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          npm run dist -- --mac --universal --dir --publish never
+          bundle="dist/mac-universal/noted.app"
+          codesign --force --deep --sign - "$bundle"
+          codesign --verify --deep --strict "$bundle"
+          npm run dist -- --mac dmg --universal --prepackaged "$bundle" --publish never
       - name: Verify Windows app architecture
         if: runner.os == 'Windows'
         shell: pwsh
