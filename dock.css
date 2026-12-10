@@ -515,7 +515,8 @@ body.folder-note-open { --panel-width: 480px; }
 }
 .dock-folder-notes-leaving { pointer-events: none; }
 .dock-folder-notes[hidden] { display: none; }
-.dock-folder-notes-moving { overflow: clip; align-content: start; }
+.dock-folder-notes-moving { overflow: clip; align-content: start; contain: layout paint style; will-change: height, opacity; }
+.dock-folder-notes-moving > * { transition: none !important; }
 #items .folder-note-tile {
   width: calc(var(--tile-width,56px) - 10px);
   border-radius: 13px;
@@ -1125,7 +1126,10 @@ body[data-edge="top"] #items .it[data-drop-position]::after {
 body[data-edge="top"] #items .it[data-drop-position="after"]::after { left: auto; right: 0; }
 
 #col > [data-a="reminder-list"] { border-radius: 13px; border-color: var(--line); }
-#col > [data-a="reminder-list"] .rg { width: 29px; height: 29px; }
+/* Default button padding squeezed the 29px ring off-centre; centre it exactly. */
+#col > [data-a="reminder-list"] { padding: 0; display: grid; place-items: center; line-height: 0; }
+#col > [data-a="reminder-list"] .rg { width: 29px; height: 29px; margin: 0; place-self: center; }
+#col > [data-a="reminder-list"] > svg.s { place-self: center; }
 #col > [data-a="reminder-list"] .rg .t { stroke: color-mix(in srgb, var(--ring-color) 33%, transparent); }
 #panel[data-view="reminders"] { --panel-width: 390px; }
 #reminder-form, #reminder-form label { display: grid; gap: 6px; }

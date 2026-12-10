@@ -3,7 +3,7 @@ const { randomUUID } = require('node:crypto');
 const path = require('node:path');
 const { Reminders } = require('./reminders');
 
-function startReminders(dock) {
+function startReminders(dock, dockDisplay = () => screen.getPrimaryDisplay()) {
   const store = new Reminders(path.join(app.getPath('userData'), 'reminders.json'));
   let windows = [];
   let card;
@@ -38,7 +38,10 @@ function startReminders(dock) {
   }
 
   function showWindows() {
-    const display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+    // Alerts appear on the display noted. is docked on, not wherever the cursor happens to be.
+    let display;
+    try { display = dockDisplay(); } catch {}
+    display = screen.getAllDisplays().find(item => item.id === display?.id) ?? screen.getPrimaryDisplay();
     const displays = store.preferences().allDisplays ? screen.getAllDisplays() : [display];
     for (const target of displays) {
       const interactive = target.id === display.id;

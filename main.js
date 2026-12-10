@@ -60,10 +60,20 @@ function repositionOverlay() {
   win.webContents.send('displays-changed', displayOptions());
 }
 
+// 'screen-saver' keeps the dock above ordinary topmost windows (and full-screen apps on macOS);
+// reminder alerts use the same level and, being created later, still sit above it.
+const TOP_LEVEL = 'screen-saver';
+
 function applyAlwaysOnTop() {
   if (!win || win.isDestroyed()) return;
-  if (alwaysOnTop) win.setAlwaysOnTop(true, 'pop-up-menu');
-  else win.setAlwaysOnTop(false);
+  if (alwaysOnTop) {
+    // Windows sometimes keeps the flag but drops the window out of the topmost band
+    // (after taskbar changes, full-screen apps or other topmost windows). Toggling
+    // re-inserts it at the front of that band.
+    win.setAlwaysOnTop(false);
+    win.setAlwaysOnTop(true, TOP_LEVEL);
+    if (process.platform === 'darwin') win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
+  } else win.setAlwaysOnTop(false);
   if (alwaysOnTop || win.isFocused()) raiseOverlay();
 }
 
@@ -71,12 +81,37 @@ function raiseOverlay() {
   if (win && !win.isDestroyed() && win.isVisible()) win.moveTop();
 }
 
+// Bring noted. in front of other apps, even when "Always on top" is off.
+function bringToFront() {
+  if (!win || win.isDestroyed() || !win.isVisible()) return;
+  if (!alwaysOnTop) {
+    // Windows refuses to raise a background window on request; a brief topmost flip does it.
+    win.setAlwaysOnTop(true, TOP_LEVEL);
+    win.moveTop();
+    win.setAlwaysOnTop(false);
+  } else raiseOverlay();
+  if (!win.isFocused()) {
+    if (process.platform === 'darwin') app.focus({ steal: true });
+    win.focus();
+  }
+}
+
+// Keep the dock on top while other apps take focus.
+let topWatch = null;
+function keepOnTop() {
+  clearInterval(topWatch);
+  topWatch = setInterval(() => {
+    if (!alwaysOnTop || !win || win.isDestroyed() || !win.isVisible()) return;
+    if (!win.isAlwaysOnTop()) applyAlwaysOnTop();
+    else if (!win.isFocused()) raiseOverlay();
+  }, 1500);
+}
+
 function showDock() {
   if (!win || win.isDestroyed()) return;
   if (win.isMinimized()) win.restore();
   win.show();
-  win.focus();
-  raiseOverlay();
+  bringToFront();
 }
 
 function createWindow() {
@@ -97,14 +132,24 @@ function createWindow() {
   win.setVisibleOnAllWorkspaces(true, { skipTransformProcessType: true });
   applyAlwaysOnTop();
   win.on('focus', raiseOverlay);
-  win.on('show', () => { if (alwaysOnTop) raiseOverlay(); });
+  win.on('show', () => { if (alwaysOnTop) applyAlwaysOnTop(); });
+  win.on('restore', () => { if (alwaysOnTop) applyAlwaysOnTop(); });
+  // When another window takes focus, put the dock back above it once that window has settled.
+  win.on('blur', () => {
+    if (!alwaysOnTop) return;
+    setTimeout(() => { if (alwaysOnTop && win && !win.isDestroyed() && !win.isFocused()) applyAlwaysOnTop(); }, 60);
+  });
+  keepOnTop();
   win.setIgnoreMouseEvents(true, { forward: true });
   win.loadFile(path.join(__dirname, 'index.html'));
   win.once('ready-to-show', () => win.show());
 }
 
 function applyAppIconVisibility() {
-  if (process.platform === 'win32') win.setSkipTaskbar(hideAppIcon);
+  if (process.platform === 'win32') {
+    win.setSkipTaskbar(hideAppIcon);
+    if (alwaysOnTop) applyAlwaysOnTop(); // changing taskbar state can drop the topmost flag
+  }
   if (process.platform === 'darwin') {
     app.setActivationPolicy(hideAppIcon ? 'accessory' : 'regular');
   }
@@ -148,7 +193,7 @@ app.whenReady().then(() => {
   if (!primaryInstance) return;
   createWindow();
   applyAppIconVisibility();
-  startReminders(() => win);
+  startReminders(() => win, activeDisplay);
   startUpdater(() => win);
   screen.on("display-metrics-changed", repositionOverlay);
   screen.on("display-added", repositionOverlay);
@@ -303,6 +348,9 @@ ipcMain.on('overlay-input-zones', (event, zones) => {
   if (event.sender !== win?.webContents) return;
   if (!Array.isArray(zones) || zones.length > 10 || !zones.every(validPointerZone)) return;
   watchPointer(zones, true);
+});
+ipcMain.on('raise', event => {
+  if (event.sender === win?.webContents) bringToFront();
 });
 ipcMain.on('login', (_, v) => app.setLoginItemSettings({ openAtLogin: !!v }));
 ipcMain.on('hide', () => process.platform === 'darwin' && win.blur());

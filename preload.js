@@ -14,6 +14,7 @@ contextBridge.exposeInMainWorld('api', {
   login: (v) => ipcRenderer.send('login', v),
   edge: (edge) => ipcRenderer.send('edge', edge),
   hide: () => ipcRenderer.send('hide'),
+  raise: () => ipcRenderer.send('raise'),
   onCapture: (cb) => ipcRenderer.on('capture', cb),
   onOpenSearch: callback => ipcRenderer.on('open-search', () => callback()),
   reminderState: () => ipcRenderer.invoke('reminder-state'),

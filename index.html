@@ -171,6 +171,7 @@ const noteIndicators=(note,progress=checklistProgress(visibleTasks(note)))=>[
 function ring(sq,p,c,badge="",icon=sq?"folder":"note",progressTrack=false){const sh=sq?'<rect x="3" y="3" width="50" height="50" rx="15"':'<circle cx="28" cy="28" r="25"';
  return `<div class="rg ${progressTrack?"progress-track":""}" style="--ring-color:${c}"><svg viewBox="0 0 56 56" ${sq?'':'style="transform:rotate(-90deg)"'}>${sh} class="t" pathLength="100"/>${sh} class="v" pathLength="100" stroke-dasharray="${p} 100" ${p===0?'visibility="hidden"':""} style="stroke:${c};color:${c}"/></svg><svg class="s ic"><use href="#pack-${icon}"/></svg>${badge}</div>`}
 const motionOff=()=>D.set.lite||matchMedia("(prefers-reduced-motion: reduce)").matches;
+let foldingCount=0;
 function foldMotion(list,opening,fast=false){
  if(motionOff())return Promise.resolve();
  const horizontal=D.set.edge==="top";
@@ -180,8 +181,12 @@ function foldMotion(list,opening,fast=false){
  const animation=list.animate([
   {[size]:"0px",opacity:0},
   {[size]:full+"px",opacity:1}
- ],{duration:fast?150:240,easing:"cubic-bezier(.22,.8,.25,1)",direction:opening?"normal":"reverse"});
- return animation.finished.catch(()=>{}).finally(()=>list.classList.remove("dock-folder-notes-moving"));
+ ],{duration:fast?170:220,easing:"cubic-bezier(.22,.8,.25,1)",direction:opening?"normal":"reverse"});
+ foldingCount++;
+ return animation.finished.catch(()=>{}).finally(()=>{
+  list.classList.remove("dock-folder-notes-moving");
+  if(--foldingCount===0)scheduleDockLayout();
+ });
 }
 function dock(){let h="";const expandedFolder=ui.v==="folder"?fold(ui.fid):activeEditorFolder();
  const items=$("#items");
@@ -219,18 +224,12 @@ function dock(){let h="";const expandedFolder=ui.v==="folder"?fold(ui.fid):activ
    const entry=items.querySelector(`[data-id="${prevExpandedId}"]`)?.closest(".dock-folder-entry");
    (entry??items).appendChild(leaving);
    const switching=Boolean(newExpandedId);
-   const closing=foldMotion(leaving,false,switching).then(()=>{
-    leaving.remove();
-    positionDockActionPanel();
-   });
+   void foldMotion(leaving,false,switching).then(()=>leaving.remove());
    items._html=h;items.dataset.expandedFolder=newExpandedId;
    if(switching){
-    // Open the next folder only after the old one has folded away, so they never cross.
+    // Fold the old folder away while the new one opens, so the dock moves once, not twice.
     const fresh=items.querySelector(".dock-folder-notes:not(.dock-folder-notes-leaving)");
-    if(fresh&&!motionOff()){
-     fresh.hidden=true;
-     void closing.then(()=>{if(!fresh.isConnected)return;fresh.hidden=false;foldMotion(fresh,true)});
-    }
+    if(fresh)void foldMotion(fresh,true,true);
    }
   }else{
    items.innerHTML=h;
@@ -599,7 +598,7 @@ function positionFolderTools(){
  const anchorBox=anchor.getBoundingClientRect();
  const top=Math.min(anchorBox.bottom+6,innerHeight-popup.offsetHeight-8);
  popup.style.left=`${Math.max(8,Math.min(anchorBox.left,innerWidth-popup.offsetWidth-8))}px`;
- popup.style.top=`${Math.max(8,top)}px`;
+ popup.style.top=`${Math.max(panelTopLimit(),top)}px`;
 }
 
 function prepareFolderTools(){
@@ -791,7 +790,7 @@ function render(){
  if(displayedEdge!==edge){displayedEdge=edge;api.edge?.(edge)}
  document.body.classList.toggle("folder-note-open",Boolean(activeEditorFolder()));applyNoteSize();if(!D.set.peek)setPeek(false);document.body.classList.toggle("blur",D.set.blur);document.body.classList.toggle("lite",Boolean(D.set.lite));$('#col > [data-a="settings"]').classList.toggle("open",ui.v==="settings");$('#col > [data-a="reminder-list"]').classList.toggle("open",ui.v==="reminders"||ui.v==="reminder-edit");document.documentElement.style.setProperty("--glass-opacity",D.set.opacity/100);
  dock();applyDockPosition();$('[data-a="menu"]').setAttribute("aria-expanded",String(ui.v==="menu"));$('[data-a="search"]').setAttribute("aria-expanded",String(ui.v==="search"));updateTopOffset();panel();
- if(ui.v==="settings"||ui.v==="search")setOrigin($("#panel"));
+ if(fixedTopView(ui.v)&&!ui.panelMoved)setOrigin($("#panel"));
  renderFolderTools();
 }
 function updateTopOffset(){
@@ -800,12 +799,21 @@ function updateTopOffset(){
   document.body.style.setProperty("--top-panel-offset",`${rail.offsetTop+rail.getBoundingClientRect().height+12}px`);
  }
 }
-const dockLayoutObserver=new ResizeObserver(()=>{
- applyDockPosition();
- updateTopOffset();
- positionDockActionPanel();
- if(ignoring&&!$("#col").classList.contains("peek"))watchOverlayInput();
-});
+// Layout follow-up runs at most once per frame; the heavy parts (re-anchoring windows,
+// sending input zones to the main process) wait until a folder has finished folding.
+let dockLayoutFrame=0;
+function scheduleDockLayout(){
+ if(dockLayoutFrame)return;
+ dockLayoutFrame=requestAnimationFrame(()=>{
+  dockLayoutFrame=0;
+  applyDockPosition();
+  updateTopOffset();
+  if(foldingCount)return;
+  positionDockActionPanel();
+  if(ignoring&&!$("#col").classList.contains("peek"))watchOverlayInput();
+ });
+}
+const dockLayoutObserver=new ResizeObserver(scheduleDockLayout);
 dockLayoutObserver.observe($("#col"));
 dockLayoutObserver.observe($("#items"));
 let trail=[];
@@ -847,20 +855,23 @@ function open(v,x={},finishCreation=false){
 function followsDockAction(){
  return ui.v==="menu"||ui.v==="reminders"||ui.v==="reminder-edit"||ui.v==="editor"||ui.v==="folder"||ui.v==="shortcuts";
 }
-function positionDockActionPanel(){
- if(followsDockAction()&&!draggingPanel&&!resizing&&!ui.panelMoved)setOrigin($("#panel"));
+const fixedTopView=v=>["search","settings","shortcuts","trash","confirm-trash"].includes(v);
+// The top of the dock rail (where the drag grip sits) is the highest any window may open.
+function panelTopLimit(){
+ if(D.set.edge==="top")return 8;
+ return Math.max(8,Math.round($("#col").getBoundingClientRect().top));
 }
-function layoutRect(element){
- const {offsetWidth:width,offsetHeight:height}=element;
- let left=0,top=0;
- for(let node=element;node;node=node.offsetParent){left+=node.offsetLeft;top+=node.offsetTop}
- return {left,top,width,height};
+function positionDockActionPanel(){
+ if(draggingPanel||resizing||ui.panelMoved)return;
+ if(followsDockAction())setOrigin($("#panel"));
+ else if(ui.v==="capture"&&!ui.captureFolder)setOrigin($("#cap"));
+ else if(fixedTopView(ui.v))setOrigin($("#panel"));
 }
 function setOrigin(surface,anchor){
  const v=ui.v,at=selector=>$(selector);
  const trigger=v==="menu"||v==="capture"?at('[data-a="menu"]')
   :v==="search"?at('[data-a="search"]')
-  :v==="settings"||v==="shortcuts"?at('#col > [data-a="settings"]')
+  :fixedTopView(v)?at('#col > [data-a="settings"]')
   :v==="reminders"||v==="reminder-edit"?at('#col > [data-a="reminder-list"]')
   :v==="folder"?at(`#items [data-a="folder"][data-id="${ui.fid}"]`)
   :v==="editor"?at(`#items [data-a="note"][data-id="${ui.nid}"]`)??at(`#items [data-a="folder"][data-id="${noteById(ui.nid)?.folder}"]`)
@@ -870,8 +881,8 @@ function setOrigin(surface,anchor){
  surface.style.removeProperty("max-height");
  surface.style.removeProperty("--folder-space");
  if(!trigger&&!anchor)return;
- const a=anchor??(followsDockAction()?trigger.getBoundingClientRect():layoutRect(trigger));
- const fixedTop=v==="search"||v==="settings"||v==="shortcuts";
+ const a=anchor??trigger.getBoundingClientRect();
+ const fixedTop=fixedTopView(v);
  const clamp=(n,max)=>Math.round(Math.max(0,Math.min(max,n)));
  if(D.set.edge==="top"){
   surface.style.top="var(--top-panel-offset, 93px)";
@@ -880,9 +891,12 @@ function setOrigin(surface,anchor){
   const center=fixedTop?rail.left+half:a.left+a.width/2;
   surface.style.left=`${Math.max(half+8,Math.min(center,innerWidth-half-8))}px`;
  }else{
+  // Nothing opens above the dock's drag grip: that line is the app's top limit.
+  const minTop=panelTopLimit();
   const bottomLimit=innerHeight-surface.offsetHeight-16;
-  const preferredTop=["menu","reminders","reminder-edit"].includes(v)?a.top+(a.height-surface.offsetHeight)/2:a.top;
-  const top=fixedTop?$("#col").offsetTop:Math.max(8,Math.min(preferredTop,bottomLimit));
+  const centered=["menu","capture","reminders","reminder-edit"].includes(v)&&!anchor;
+  const preferredTop=centered?a.top+(a.height-surface.offsetHeight)/2:a.top;
+  const top=Math.round(fixedTop?minTop:Math.max(minTop,Math.min(preferredTop,bottomLimit)));
   surface.style.top=`${top}px`;
   if(v==="folder"){
    const bottom=Math.min(innerHeight-16,$('#col > [data-a="settings"]').getBoundingClientRect().bottom);
@@ -890,7 +904,7 @@ function setOrigin(surface,anchor){
    const inset=(split?.offsetTop??0)+parseFloat(getComputedStyle(surface).paddingBottom);
    surface.style.setProperty("--folder-space",`${Math.max(0,bottom-top-inset)}px`);
   }
-  surface.style.maxHeight=`calc(100% - ${top+16}px)`;
+  surface.style.maxHeight=`${Math.max(120,innerHeight-top-16)}px`;
  }
  const r=surface.getBoundingClientRect();
  surface.style.transformOrigin=`${clamp(a.left+a.width/2-r.left,r.width)}px ${clamp(a.top+a.height/2-r.top,r.height)}px`;
@@ -1532,7 +1546,7 @@ function moveDockTo(top){
  const travel=dockTravel();
  D.set.dockPosition={...D.set.dockPosition,[D.set.edge]:travel?Math.min(1,Math.max(0,(top-8)/travel)):0};
  applyDockPosition();
- if(ui.v==="settings"||ui.v==="search")setOrigin($("#panel"));
+ if(fixedTopView(ui.v)&&!ui.panelMoved)setOrigin($("#panel"));
  else positionDockActionPanel();
  positionFolderTools();
 }
@@ -1558,7 +1572,7 @@ dockGrip.addEventListener("keydown",event=>{
  if(event.key==="Home"){
   if(D.set.dockPosition)delete D.set.dockPosition[D.set.edge];
   applyDockPosition();
-  if(ui.v==="settings"||ui.v==="search")setOrigin($("#panel"));
+  if(fixedTopView(ui.v)&&!ui.panelMoved)setOrigin($("#panel"));
   else positionDockActionPanel();
  }else moveDockTo($("#col").offsetTop+(event.key==="ArrowUp"?-16:16));
  save();
@@ -1575,10 +1589,10 @@ document.addEventListener("pointerdown",event=>{
  updatePointer(false);
  const move=e=>{
   const left=Math.max(8,Math.min(innerWidth-panel.offsetWidth-8,e.clientX-dx));
-  const top=Math.max(8,Math.min(innerHeight-panel.offsetHeight-8,e.clientY-dy));
+  const top=Math.max(panelTopLimit(),Math.min(innerHeight-panel.offsetHeight-8,e.clientY-dy));
   panel.style.left=`${left+(D.set.edge==="top"?panel.offsetWidth/2:0)}px`;
   panel.style.top=`${top}px`;
-  panel.style.maxHeight=`calc(100% - ${top+8}px)`;
+  panel.style.maxHeight=`${Math.max(120,innerHeight-top-8)}px`;
  };
  handle.addEventListener("pointermove",move);
  handle.addEventListener("lostpointercapture",event=>{
@@ -1811,6 +1825,10 @@ function trackPointer(e){
  if(solid)setPeek(false);
 }
 document.addEventListener("mousemove",trackPointer);
+// Clicking any part of noted. brings it in front of other apps.
+document.addEventListener("pointerdown",event=>{
+ if(event.target.closest("#dock, #col > button, #peek, #panel, #cap, #folder-tools, #image-preview"))api.raise?.();
+},true);
 document.addEventListener("pointerover",trackPointer);
 document.addEventListener("mouseleave",()=>{if(!resizing&&!draggingPanel&&!draggingDock)updatePointer(true)});
 let peekTimer=0;
