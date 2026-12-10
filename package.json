@@ -1,7 +1,7 @@
 {
   "name": "noted",
   "productName": "noted",
-  "version": "0.1.7",
+  "version": "0.1.8",
   "description": "noted.",
   "main": "main.js",
   "scripts": {
