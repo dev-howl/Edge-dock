@@ -36,7 +36,7 @@ function reminderPane() {
     const item = reminderState?.items.find(entry => entry.id === ui.reminderId);
     const [date, time] = reminderDateFields(item?.dueAt);
     const icon = item ? selectedIcon(item, 'bell') : 'bell';
-    return `<h3 class="settings-heading"><button class="item-icon-button" type="button" data-a="expand-reminder" aria-label="Focus reminder title" data-tooltip="Edit title">${ic('pack-'+icon)}</button>${item ? 'Edit reminder' : 'New reminder'}${item ? `<span class="reminder-title-actions">${deletePreviewButton('remove-reminder',item.id,'reminder')}</span>` : ''}</h3>
+    return `<h3 class="settings-heading"><button class="item-icon-button" type="button" data-a="expand-reminder" aria-label="Focus reminder title" data-tooltip="Edit title">${ic('pack-'+icon)}</button><span class="reminder-editor-title"><span>${item ? esc(item.title) : 'New reminder'}</span>${item ? reminderDot(item) : ''}</span>${item ? `<span class="reminder-title-actions">${deletePreviewButton('remove-reminder',item.id,'reminder')}</span>` : ''}</h3>
       <form id="reminder-form">
         <section class="settings-group reminder-group" aria-labelledby="reminder-details">
           <h4 id="reminder-details">Reminder details</h4>

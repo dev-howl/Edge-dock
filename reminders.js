@@ -176,6 +176,12 @@ class Reminders {
   }
 
   change(id, action, now = Date.now()) {
+    if (action === 'purge-deleted') {
+      this.state.items = this.state.items.filter(record => !record.deletedAt);
+      this.state.queue = this.state.queue.filter(alert => this.rows(alert).length);
+      this.persist();
+      return;
+    }
     const expired = this.expireDeleted(now);
     const item = this.state.items.find(record => record.id === id);
     if (!item || !['complete', 'delete', 'delete-with-note', 'restore', 'restore-with-note'].includes(action)) {

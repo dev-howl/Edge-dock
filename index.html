@@ -372,7 +372,7 @@ function panel(){const p=$("#panel");const hide=!ui.v||ui.v=="capture";setSurfac
      <div class="folder-note-list" aria-label="Folder notes">${notes.map(note=>`<button class="row sm ${note.id===selected.id?"selected":""}" data-a="preview-note" data-id="${note.id}" draggable="true" data-order-key="note:${note.id}" aria-pressed="${note.id===selected.id}">${noteRowContents(note)}</button>`).join("")}</div>
      <article class="folder-preview plain-note-preview" data-a="edit-folder-note" data-id="${selected.id}">
       <header class="folder-preview-heading sm"><button type="button" class="item-icon-button" data-a="item-appearance" popovertarget="folder-tools" data-id="${selected.id}" aria-label="Item appearance" data-tooltip="Item appearance">${noteRing(selected,selected.color)}</button><button type="button" class="ttl item-name" data-a="expand-item-title" data-id="${selected.id}" data-tooltip="Open expanded editor">${esc(selected.title)}</button>${isChecklist?`<small class="preview-progress">${done} of ${checklist.length} done</small>`:""}${pinButton()}${deletePreviewButton("delnote",selected.id,isChecklist?"checklist":linked?"reminder":"note")}</header>
-      <div class="folder-preview-content">${linked?previewReminder:""}${isChecklist?previewTasks:""}${previewWriting}${!isChecklist?previewTasks:""}</div>
+      <div class="folder-preview-content">${isChecklist?previewTasks:""}${previewWriting}${!isChecklist?previewTasks:""}</div>${previewReminder}
       <button class="preview-expand" type="button" data-a="expand-folder-note" data-id="${selected.id}" aria-label="${isChecklist||linked?"Open":"Expand"} ${D.set.blur?"item":esc(selected.title)}" data-tooltip="${isChecklist||linked?"Open editor":"Open expanded editor"}">${ic(isChecklist||linked?"edit":"expand")}</button>
      </article>
     </div>`:'<div class="hint">Add a note or drag one onto this folder.</div>'}`;
@@ -388,14 +388,15 @@ function panel(){const p=$("#panel");const hide=!ui.v||ui.v=="capture";setSurfac
   ];
   h=`<h3>${ic("search")}<input id="q" aria-label="Search notes, checklists, reminders and folders" value="${esc(ui.q)}" placeholder="Search…"></h3><div id="search-results">${results.join("")||'<div class="hint">No matches</div>'}</div>`;
  }
+ if(ui.v==="confirm-trash")h=`<h3>Empty Recently Deleted?</h3><p>This permanently deletes all items in Recently Deleted.</p><div class="pane-footer"><button class="pill" data-a="trash">Cancel</button><button class="pill danger" data-a="confirm-purge">Delete all now</button></div><p role="status"></p>`;
  if(ui.v==="trash"){
   const entries=[...(D.deletedItems??[]),...(reminderState?.deleted??[]).map(item=>({kind:"reminder",item}))];
-  h=`<h3>Recently Deleted</h3>${entries.map(({item,kind})=>`<div class="r"><span>${esc(item.title)}</span><button class="pill" data-a="restore-item" data-kind="${kind}" data-id="${item.id}">Restore</button></div>`).join("")||'<p class="hint">No deleted items.</p>'}<button class="pill" data-a="settings">Back to Settings</button><p class="hint">Items are permanently deleted after 30 days.</p>`;
+  h=`<h3>Recently Deleted</h3>${entries.map(({item,kind})=>`<div class="r"><span>${esc(item.title)}</span><button class="pill" data-a="restore-item" data-kind="${kind}" data-id="${item.id}">Restore</button></div>`).join("")||'<p class="hint">No deleted items.</p>'}<div class="pane-footer"><button class="pill" data-a="settings">Back to Settings</button><button class="pill danger" data-a="purge-trash" ${entries.length?"":"disabled"}>Delete all now</button></div><p class="hint">Items are permanently deleted after 30 days.</p>`;
  }
  if(ui.v=="editor"){const n=noteById(ui.nid);if(n){const done=n.items.filter(x=>x.d).length;
   const checklistFirst=n.kind==="checklist";
   const back=activeEditorFolder()?`<button class="pill folder-back" data-a="back-to-folder" aria-label="Back to folder"><span aria-hidden="true">‹</span>${ic("pack-"+folderIcon(activeEditorFolder()))}<span class="nm">${esc(activeEditorFolder().title)}</span></button>`:"";
-  const title=`<header class="paper-heading note-title"><button type="button" class="note-glyph item-icon-button" data-a="item-appearance" popovertarget="folder-tools" data-id="${n.id}" aria-label="Item appearance" data-tooltip="Item appearance">${ic("pack-"+noteIcon(n))}</button><h3><input class="ttl inline-note-title" aria-label="Item title" data-f="title" value="${esc(n.title)}"></h3>${n.folder?"":itemColorDot(n.color)}<div class="note-title-actions">${ui.expandedNote?noteExportMenu:""}${checklistFirst?copyChecklistButton(n.items.length):""}${pinButton()}${deletePreviewButton("delnote",n.id,checklistFirst?"checklist":n.reminderId?"reminder":"note")}${ui.expandedNote?dragButton:""}<button class="edit-icon" type="button" data-a="expand-note" aria-pressed="${Boolean(ui.expandedNote)}" aria-label="Done" data-tooltip="Save and close">${ic("check")}</button></div></header>`;
+  const title=`<header class="paper-heading note-title"><button type="button" class="note-glyph item-icon-button" data-a="item-appearance" popovertarget="folder-tools" data-id="${n.id}" aria-label="Item appearance" data-tooltip="Item appearance">${ic("pack-"+noteIcon(n))}</button><h3 class="item-title-field"><input class="ttl inline-note-title" aria-label="Item title" data-f="title" value="${esc(n.title)}">${n.folder?"":itemColorDot(n.color)}</h3><div class="note-title-actions">${ui.expandedNote?noteExportMenu:""}${checklistFirst?copyChecklistButton(n.items.length):""}${pinButton()}${deletePreviewButton("delnote",n.id,checklistFirst?"checklist":n.reminderId?"reminder":"note")}${ui.expandedNote?dragButton:""}<button class="edit-icon" type="button" data-a="expand-note" aria-pressed="${Boolean(ui.expandedNote)}" aria-label="Done" data-tooltip="Save and close">${ic("check")}</button></div></header>`;
   const writing=`<article class="paper">${noteBodyEditor(n,'id="note-body" aria-label="Note text"')}
   ${(n.images??[]).length?`<div class="note-images">${n.images.map(image=>`<figure><button class="image-thumbnail" type="button" data-a="preview-image" data-id="${esc(image.id)}" aria-label="Preview ${esc(image.name)}" data-tooltip="Double-click to preview"><img src="${esc(image.src)}" alt="" draggable="false"></button><button class="remove" data-a="remove-image" data-id="${esc(image.id)}" aria-label="Remove ${esc(image.name)}" data-tooltip="Remove image">×</button></figure>`).join("")}</div>`:""}
   <div class="image-toolbar"><button class="pill" data-a="add-image">${ic("pack-image")}Add image</button><input id="note-images" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif" multiple hidden><span id="image-status" role="status"></span></div>
@@ -429,7 +430,7 @@ function panel(){const p=$("#panel");const hide=!ui.v||ui.v=="capture";setSurfac
   ];
   h=`<h3 class="settings-heading">${ic("settings")}Keyboard shortcuts</h3><section class="settings-group shortcut-list" aria-label="Keyboard shortcuts">
    ${shortcuts.map(([label,key])=>`<label class="r shortcut-row"><span>${label}</span><input class="shortcut-key" value="${esc(D.set.shortcuts?.[label]??key)}" aria-label="${label} shortcut" data-shortcut="${label}"></label>`).join("")}
-   </section><button class="pill" data-a="settings">Back to settings</button>`;
+   </section><div class="pane-footer"><button class="pill" data-a="settings">Back to settings</button></div>`;
  }
  if(ui.v==="settings"){
   const s=D.set;
@@ -982,6 +983,20 @@ document.addEventListener("click",e=>{const t=e.target.closest("[data-a]");if(!t
  else if(a==="search"){if(ui.v==="search")open(null);else{open("search",{q:""});$("#q")?.focus()}}
  else if(a==="trash"){expireDeletedItems();open("trash")}
  else if(a==="restore-item")void restoreDeleted(d.kind,d.id);
+ else if(a==="purge-trash"&&!restoringItems.size)open("confirm-trash");
+ else if(a==="confirm-purge"){
+  t.disabled=true;
+  void api.reminderChange(null,"purge-deleted").then(()=>{
+   D.deletedItems=[];
+   save();flushSave();
+   if(ui.v==="confirm-trash")open("trash");
+   void refreshReminderState();
+  }).catch(()=>{
+   t.disabled=false;
+   const status=$("#panel [role=status]");
+   if(ui.v==="confirm-trash"&&status)status.textContent="Could not empty Recently Deleted.";
+  });
+ }
  else if(a==="update-check")void checkUpdates();
  else if(a==="update-install")void installUpdate();
  else if(a==="update-restart")void restartForUpdate();
