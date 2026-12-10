@@ -50,7 +50,7 @@ jobs:
           icon_work="$(mktemp -d)"
           iconset="$icon_work/noted.iconset"
           mkdir "$iconset"
-          swift tools/prepare-mac-icon.swift assets/pin-and-ping.png "$icon_work/noted.png"
+          swift tools/prepare-mac-icon.swift assets/noted-icon.png "$icon_work/noted.png"
           for size in 16 32 128 256 512; do
             doubled=$((size * 2))
             sips -z "$size" "$size" "$icon_work/noted.png" --out "$iconset/icon_${size}x${size}.png"
