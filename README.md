@@ -22,7 +22,7 @@
 
 | | |
 | --- | --- |
-| **A dock that stays out of the way** | Pin noted. to an edge, peek it on hover, drag it vertically, and let the dock grow horizontally as your collection grows. |
+| **A dock that stays out of the way** | Pin noted. to an edge, drag it vertically, and let the dock grow horizontally as your collection grows. With Peek mode on, it hides as a slim strip when you're working elsewhere and slides back on hover. |
 | **Notes that feel like notes** | Write rich text, paste or drag in images, resize the writing area, and open a distraction-free expanded editor when you need more room. |
 | **Folders with split preview** | Group related items in folders. Browse compact item icons on the left and edit the selected note directly in the preview. |
 | **Notes, checklists, and reminders** | Create each item type from one compact Add item flow. Checklists keep progress, while reminders support deadlines, extra alarms, recurrence, snooze, and completion. |
@@ -52,9 +52,11 @@ For the complete behavior reference, see the [full feature guide](docs/FEATURES.
 
 The dock holds your folders, notes, and reminders. Press **Ctrl/⌘ + K** to search every title and its contents.
 
-| Dock | Search |
-| --- | --- |
-| <img src="docs/screenshots/dock.png" width="105" alt="The noted. dock with home, folders, a note, search and add buttons, plus reminders and settings"> | <img src="docs/screenshots/search.png" width="360" alt="Search panel listing projects, notes, reminders and folders"> |
+| Dock | Hidden (Peek mode) | Search |
+| --- | --- | --- |
+| <img src="docs/screenshots/dock.png" width="105" alt="The noted. dock with home, folders, a note, search and add buttons, plus reminders and settings"> | <img src="docs/screenshots/peek-hidden.png" width="23" alt="The noted. dock collapsed to a slim edge strip with small colored dots while Peek mode is on"> | <img src="docs/screenshots/search.png" width="360" alt="Search panel listing projects, notes, reminders and folders"> |
+
+With **Peek mode** on, the dock tucks itself into a slim strip on the screen edge when noted. loses focus, so it never covers your work. Move the pointer to the strip and the full dock slides back out.
 
 ### Notes and checklists
 
@@ -100,7 +102,7 @@ Everything noted. does is documented in one place.
 
 | Jump to | What's inside |
 | --- | --- |
-| [The dock](docs/FEATURES.md#1-noted) | Edges, peek mode, window placement, and focus behavior |
+| [The dock](docs/FEATURES.md#1-noted) | Edges, Peek mode and the hidden strip, window placement, and focus behavior |
 | [Items and folders](docs/FEATURES.md#2-items-and-folders) | Notes, checklists, reminders, and folder split preview |
 | [Add item and quick capture](docs/FEATURES.md#3-add-item-and-quick-capture) | The Add item menu and the global quick capture shortcut |
 | [Search](docs/FEATURES.md#4-search) | Searching titles and content across everything |
