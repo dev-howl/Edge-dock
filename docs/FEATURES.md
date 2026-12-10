@@ -4,7 +4,7 @@ noted. is a local-first desktop workspace for Windows and macOS. It keeps notes,
 
 This guide describes the current app behavior and the controls available in the shipped desktop build.
 
-## 1. The edge dock
+## 1. noted.
 
 The dock is the app's home surface.
 
