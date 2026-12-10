@@ -1452,8 +1452,9 @@ body[data-edge="top"] #dock > .add.find { margin-bottom: 0; margin-right: 8px; }
   font-size: inherit;
   line-height: inherit;
 }
-.folder-preview-content .preview-checklist + .note-preview-body { border-top: 1px solid var(--line); margin-top: 7px; padding-top: 8px; }
-.folder-preview-content .note-preview-body + .preview-checklist { border-top: 1px solid var(--line); padding-top: 7px; }
+.folder-preview-content .preview-checklist-section + .note-preview-body { box-sizing: border-box; width: 100%; margin: 7px 0 0; padding: 8px 0 4px; border-top: 1px solid var(--line); }
+.folder-preview-content .note-preview-body + .preview-checklist-section { border-top: 1px solid var(--line); padding-top: 7px; }
+.plain-note-preview .preview-task-add { margin-top: 5px; font-size: inherit; }
 .folder-preview > .preview-reminder { flex: none; margin: 0 0 6px; padding-top: 6px; border-top: 1px solid var(--line); }
 
 /* ---------- hide the border that touches the screen edge (left and top match the right) ---------- */

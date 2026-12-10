@@ -7,6 +7,19 @@ const { Reminders } = require('../reminders');
 
 const store = () => new Reminders(path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'noted-')), 'reminders.json'));
 
+test('paused reminders preserve their schedule and require a future due date to resume', () => {
+  const reminders = store();
+  const now = Date.now();
+  const dueAt = now + 60_000;
+  const item = reminders.save({ title: 'Paused', dueAt });
+  reminders.change(item.id, 'pause', now);
+  assert.deepEqual(reminders.list(), []);
+  assert.equal(new Reminders(reminders.file).list(true)[0].dueAt, dueAt);
+  assert.throws(() => reminders.change(item.id, 'resume', dueAt), /future date/);
+  reminders.change(item.id, 'resume', now);
+  assert.equal(reminders.list()[0].dueAt, dueAt);
+});
+
 test('deleted reminders expire after 30 days with notifications disabled', () => {
   const reminders = store();
   const now = Date.now();

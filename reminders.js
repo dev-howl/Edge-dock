@@ -112,8 +112,8 @@ class Reminders {
     fs.renameSync(this.file + '.tmp', this.file);
   }
 
-  list() {
-    return this.state.items.filter(item => !item.deletedAt).sort((a, b) => Boolean(a.completedAt) - Boolean(b.completedAt) || a.dueAt - b.dueAt);
+  list(includePaused = false) {
+    return this.state.items.filter(item => !item.deletedAt && (includePaused || !item.paused)).sort((a, b) => Boolean(a.completedAt) - Boolean(b.completedAt) || a.dueAt - b.dueAt);
   }
 
   deleted() { return this.state.items.filter(item => item.deletedAt && !item.deletedWithNote); }
@@ -184,6 +184,23 @@ class Reminders {
     }
     const expired = this.expireDeleted(now);
     const item = this.state.items.find(record => record.id === id);
+    if (item && !item.deletedAt && ['pause', 'resume'].includes(action)) {
+      if (action === 'resume' && !item.completedAt && item.dueAt <= now) {
+        throw new Error('Choose a future date and time to resume this reminder.');
+      }
+      const seriesId = item.seriesId ?? item.id;
+      for (const occurrence of this.state.items) {
+        if (occurrence.deletedAt || (occurrence.seriesId ?? occurrence.id) !== seriesId) continue;
+        occurrence.paused = action === 'pause';
+        occurrence.snoozes = [];
+        if (!occurrence.paused) {
+          occurrence.notifiedTimes = [...new Set([...occurrence.notifiedTimes, ...alarmTimes(occurrence).filter(at => at <= now)])];
+        }
+      }
+      this.state.queue = this.state.queue.filter(alert => this.rows(alert).length);
+      this.persist();
+      return;
+    }
     if (!item || !['complete', 'delete', 'delete-with-note', 'restore', 'restore-with-note'].includes(action)) {
       if (expired) this.persist();
       return;

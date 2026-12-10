@@ -56,7 +56,7 @@ const COLOR_NAMES=["Orange","Green","Blue","Pink","Royal blue","Teal","Lime","In
 const NOTE_COLOR="#ffe14d",CHECKLIST_COLOR="#bd83ff",REMINDER_COLOR="#f2f2f2";
 const ITEM_COLORS=[NOTE_COLOR,CHECKLIST_COLOR,REMINDER_COLOR,...C];
 const ITEM_COLOR_NAMES=["Yellow","Purple","White",...COLOR_NAMES];
-const defaultColor=kind=>kind==="checklist"?CHECKLIST_COLOR:NOTE_COLOR;
+const defaultColor=kind=>kind==="checklist"?CHECKLIST_COLOR:kind==="reminder"?REMINDER_COLOR:NOTE_COLOR;
 function applyColorDefaults(){
  // one-time reset so existing notes and checklists pick up their type colour
  if(D.colorVersion!==2){for(const note of D.notes)note.color=defaultColor(note.kind);D.colorVersion=2}
@@ -68,7 +68,7 @@ const choices=(key,label,selected,options)=>`<div class="segments preference-opt
 const toggle=(key,label,on)=>`<button class="tg ${on?"on":""}" role="switch" aria-label="${label}" aria-checked="${on}" data-a="tg" data-k="${key}"></button>`;
 const $=s=>document.querySelector(s), id=()=>Math.random().toString(36).slice(2,9), esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const ic=n=>`<svg class="s" aria-hidden="true" width="18" height="18"><use href="#${n}"/></svg>`;
-const defaultNoteIcon=kind=>kind==="checklist"?"checklist":"note";
+const defaultNoteIcon=kind=>kind==="checklist"?"checklist":kind==="reminder"?"bell":"note";
 const selectedIcon=(item,fallback)=>ICON_NAMES.has(item.icon)?item.icon:fallback;
 const noteIcon=note=>selectedIcon(note,defaultNoteIcon(note.kind));
 const folderIcon=folder=>selectedIcon(folder,"folder");
@@ -129,7 +129,11 @@ function checklistProgress(items){
  return {done,total,percent:total?Math.round(done/total*100):0};
 }
 const progressText=({done,total})=>total?`${done}/${total}`:"";
-const folderProgress=notes=>checklistProgress(notes.flatMap(note=>note.items));
+const hasChecklist=note=>note.kind==="checklist"||(note.showChecklist??Boolean(note.items?.length));
+const visibleTasks=note=>hasChecklist(note)?(note.items??[]):[];
+const hasWriting=note=>note.kind!=="checklist"||(note.showWriting??Boolean(note.body||note.bodyMarkup||note.images?.length));
+const hasReminder=note=>note.kind==="reminder"||(note.showReminder??Boolean(note.reminderId));
+const folderProgress=notes=>checklistProgress(notes.flatMap(visibleTasks));
 const deadlineFormat=new Intl.DateTimeFormat(undefined,{dateStyle:"medium",timeStyle:"short"});
 const hasDeadline=note=>Number.isFinite(note.due);
 const deadlineText=note=>hasDeadline(note)?`Due ${deadlineFormat.format(note.due)}`:"";
@@ -155,12 +159,12 @@ setInterval(()=>{
   fill.setAttribute("visibility",percent?"visible":"hidden");
  }
 },2000);
-const noteRing=(note,color=note.color,progress=checklistProgress(note.items))=>{
+const noteRing=(note,color=note.color,progress=checklistProgress(visibleTasks(note)))=>{
  const reminder=note.reminderId&&reminderState?.items.find(item=>item.id===note.reminderId);
  if(reminder)return reminderRing(reminder,color,noteIcon(note),deadlineBadge(note));
  return ring(false,progress.percent,color,deadlineBadge(note),noteIcon(note),note.kind==="checklist"||progress.total>0);
 };
-const noteIndicators=(note,progress=checklistProgress(note.items))=>[
+const noteIndicators=(note,progress=checklistProgress(visibleTasks(note)))=>[
  progress.total?`${progress.done} of ${progress.total} tasks done`:"",
  deadlineText(note)
 ].filter(Boolean).join(", ");
@@ -201,7 +205,7 @@ function dock(){let h="";const expandedFolder=ui.v==="folder"?fold(ui.fid):activ
  h+="</div>";
  }else{
  const n=item;
- const progress=checklistProgress(n.items), indicators=noteIndicators(n,progress);
+ const progress=checklistProgress(visibleTasks(n)), indicators=noteIndicators(n,progress);
  h+=`<button class="it ${ui.v==='editor'&&ui.nid===n.id?'act':''}" draggable="true" data-a="note" data-id="${n.id}" data-order-key="${key}" data-hover-name="${D.set.blur?"Note":esc(n.title)}" aria-label="${D.set.blur?"Note":esc(n.title)}${indicators?`, ${esc(indicators)}`:""}">${noteRing(n,n.color,progress)}</button>`;
  }
  }
@@ -255,7 +259,7 @@ function dock(){let h="";const expandedFolder=ui.v==="folder"?fold(ui.fid):activ
  if(peek._html!==peekMarkup){peek.innerHTML=peekMarkup;peek._html=peekMarkup}
 }
 const noteRowContents=note=>{
- const progress=checklistProgress(note.items);
+ const progress=checklistProgress(visibleTasks(note));
  return `${noteRing(note,note.color,progress)}<span class="nm">${esc(note.title)}</span>${note.folder?"":itemColorDot(note.color)}${progress.total?`<em>${progressText(progress)}</em>`:""}`;
 };
 const dragButton='<button class="edit-icon panel-drag" type="button" aria-label="Drag window" data-tooltip="Drag window">⠿</button>';
@@ -360,19 +364,20 @@ function panel(){const p=$("#panel");const hide=!ui.v||ui.v=="capture";setSurfac
   if(folder){
    const notes=D.notes.filter(note=>note.folder===folder.id);
    const selected=notes.find(note=>note.id===ui.previewId)??notes[0];
-   const checklist=selected?.items??[];
+   const checklist=selected?visibleTasks(selected):[];
    const isChecklist=selected?.kind==="checklist";
-   const linked=selected?.reminderId&&reminderState?.items.find(r=>r.id===selected.reminderId);
+   const linked=selected?.reminderId&&hasReminder(selected)&&reminderState?.items.find(r=>r.id===selected.reminderId);
    const done=checklistProgress(checklist).done;
-   const previewWriting=selected?noteBodyEditor(selected,`class="note-preview-body note-preview-input" aria-label="Edit note text" data-note-id="${selected.id}"`):"";
-   const previewTasks=checklist.length?`<div class="preview-checklist" role="group" aria-label="Checklist items">${checklist.map((item,i)=>`<div class="preview-task-row"><button class="preview-task ${item.d?"is-done":""}" type="button" role="checkbox" aria-checked="${item.d}" data-a="preview-tick" data-id="${selected.id}" data-i="${i}"><span class="preview-checkmark" aria-hidden="true">${item.d?ic("check"):""}</span><span class="preview-task-title">${esc(item.t)}</span></button><button class="preview-task-remove" type="button" data-a="preview-delitem" data-id="${selected.id}" data-i="${i}" aria-label="Delete checklist item">×</button></div>`).join("")}</div>`:isChecklist?"<span>No checklist items yet</span>":"";
+   const previewWriting=selected&&hasWriting(selected)?noteBodyEditor(selected,`class="note-preview-body note-preview-input" aria-label="Edit note text" data-note-id="${selected.id}"`):"";
+   const previewTasks=checklist.length?`<div class="preview-checklist" role="group" aria-label="Checklist items">${checklist.map((item,i)=>`<div class="preview-task-row"><button class="preview-task ${item.d?"is-done":""}" type="button" role="checkbox" aria-checked="${item.d}" data-a="preview-tick" data-id="${selected.id}" data-i="${i}"><span class="preview-checkmark" aria-hidden="true">${item.d?ic("check"):""}</span><span class="preview-task-title">${esc(item.t)}</span></button><button class="preview-task-remove" type="button" data-a="preview-delitem" data-id="${selected.id}" data-i="${i}" aria-label="Delete checklist item">×</button></div>`).join("")}</div>`:selected&&hasChecklist(selected)?"<div class=\"preview-checklist\">No checklist items yet</div>":"";
+   const previewChecklist=selected&&hasChecklist(selected)?`<section class="preview-checklist-section">${previewTasks}<input class="preview-task-add" data-preview-add="${esc(selected.id)}" aria-label="Add checklist item" placeholder="Add checklist item… (Enter)"></section>`:"";
    const previewReminder=linked?`<p class="preview-reminder">${ic("pack-bell")} ${linked.completedAt?"Completed":esc(reminderDate.format(linked.dueAt))}<button class="preview-task-remove" type="button" data-a="preview-delreminder" data-id="${linked.id}" aria-label="Delete reminder">×</button></p>`:"";
    h=`<h3 class="folder-heading">${folderToolsButton(folder)}${folderNameControl(folder)}${itemColorDot(folder.color)}<small>${notes.length} ${notes.length===1?"note":"notes"}</small><span class="folder-actions">${dragButton}<button class="pill" data-a="folder-capture" data-id="${folder.id}">${ic("plus")}Add item</button></span></h3>
     ${selected?`<div class="folder-split">
      <div class="folder-note-list" aria-label="Folder notes">${notes.map(note=>`<button class="row sm ${note.id===selected.id?"selected":""}" data-a="preview-note" data-id="${note.id}" draggable="true" data-order-key="note:${note.id}" aria-pressed="${note.id===selected.id}">${noteRowContents(note)}</button>`).join("")}</div>
      <article class="folder-preview plain-note-preview" data-a="edit-folder-note" data-id="${selected.id}">
       <header class="folder-preview-heading sm"><button type="button" class="item-icon-button" data-a="item-appearance" popovertarget="folder-tools" data-id="${selected.id}" aria-label="Item appearance" data-tooltip="Item appearance">${noteRing(selected,selected.color)}</button><button type="button" class="ttl item-name" data-a="expand-item-title" data-id="${selected.id}" data-tooltip="Open expanded editor">${esc(selected.title)}</button>${isChecklist?`<small class="preview-progress">${done} of ${checklist.length} done</small>`:""}${pinButton()}${deletePreviewButton("delnote",selected.id,isChecklist?"checklist":linked?"reminder":"note")}</header>
-      <div class="folder-preview-content">${isChecklist?previewTasks:""}${previewWriting}${!isChecklist?previewTasks:""}</div>${previewReminder}
+      <div class="folder-preview-content">${isChecklist?previewChecklist:""}${previewWriting}${!isChecklist?previewChecklist:""}</div>${previewReminder}
       <button class="preview-expand" type="button" data-a="expand-folder-note" data-id="${selected.id}" aria-label="${isChecklist||linked?"Open":"Expand"} ${D.set.blur?"item":esc(selected.title)}" data-tooltip="${isChecklist||linked?"Open editor":"Open expanded editor"}">${ic(isChecklist||linked?"edit":"expand")}</button>
      </article>
     </div>`:'<div class="hint">Add a note or drag one onto this folder.</div>'}`;
@@ -404,7 +409,7 @@ function panel(){const p=$("#panel");const hide=!ui.v||ui.v=="capture";setSurfac
   const checklist=`<details class="note-disclosure" data-detail="checklist" ${checklistFirst||n.items.length?"open":""}><summary>${ic("check")}<span>Checklist</span>${n.items.length?`<small>${done} of ${n.items.length} done</small>`:""}</summary>
   ${n.items.map((x,i)=>`<div class="ck ${x.d?'d':''}"><button class="check" data-a="tick" data-i="${i}" aria-label="${esc(x.t)}" role="checkbox" aria-checked="${x.d}">${x.d?ic("check"):""}</button><button class="checklist-label" type="button" data-a="edit-task" data-i="${i}" aria-label="Edit checklist item ${esc(x.t)}">${esc(x.t)}</button><button class="remove" data-a="delitem" data-i="${i}" aria-label="Remove ${esc(x.t)}">×</button></div>`).join("")}
   <input id="add" aria-label="New checklist item" placeholder="Add checklist item… (Enter)"></details>`;
-  const linkedReminder=reminderState?.items.find(r=>r.id===n.reminderId);
+  const linkedReminder=[...(reminderState?.items??[]),...(reminderState?.paused??[])].find(r=>r.id===n.reminderId);
   const pendingReminder=linkedReminder&&!linkedReminder.completedAt?linkedReminder:null;
   const [reminderDay,reminderTime]=reminderDateFields(pendingReminder?.dueAt);
   const reminder=`<details class="note-disclosure" data-detail="reminder" ${pendingReminder?"open":""}><summary>${ic("pack-bell")}<span>Reminder</span>${pendingReminder?`<small>${esc(reminderDate.format(pendingReminder.dueAt))}</small><button class="preview-task-remove" type="button" data-a="note-reminder-clear" aria-label="Delete reminder">×</button>`:linkedReminder?.completedAt?"<small>Done</small>":""}</summary>
@@ -413,13 +418,17 @@ function panel(){const p=$("#panel");const hide=!ui.v||ui.v=="capture";setSurfac
   <fieldset class="reminder-alarms"><legend>Extra alarms</legend><div class="reminder-alarm-list">${(pendingReminder?.alarms??[]).map(alarmFields).join("")}</div><button type="button" class="pill" data-reminder-alarm="add">${ic("plus")}Add alarm</button></fieldset>
   <div class="reminder-pane-actions">${pendingReminder?'<button class="pill danger" type="button" data-a="note-reminder-clear">Remove</button>':""}<button class="pill reminder-primary" type="button" data-a="note-reminder-set">${pendingReminder?"Update reminder":"Set reminder"}</button></div>
   <p class="hint" role="status" id="note-reminder-status"></p></div></details>`;
-  const detailsLabel=checklistFirst?"Checklist details":n.reminderId?"Reminder details":"Note details";
+  const detailsLabel=checklistFirst?"Checklist details":n.kind==="reminder"?"Reminder details":"Note details";
+  const extraSwitch=(key,label,on)=>`<label class="reminder-switch">${label}<input type="checkbox" data-extra="${key}" ${on?"checked":""}></label>`;
   const details=`<details class="note-disclosure inline-item-details" data-detail="item-details"><summary>${ic("settings")}<span>${detailsLabel}</span></summary><section class="note-edit">
+  ${checklistFirst?extraSwitch("showWriting","Show notes and images",hasWriting(n)):extraSwitch("showChecklist","Show checklist",hasChecklist(n))}
+  ${n.kind==="reminder"?"":extraSwitch("showReminder","Enable reminder",hasReminder(n))}
+  <p class="hint" role="status" id="extra-status" hidden></p>
   <label class="note-edit-field">Folder<select data-f="folder"><option value="">No folder</option>${D.folders.map(f=>`<option value="${f.id}" ${n.folder==f.id?'selected':''}>${esc(f.title)}</option>`).join("")}</select></label>
   <label class="deadline-field">${ic("clock")}<span>Deadline</span><input type="datetime-local" data-f="due" value="${deadlineInputValue(n)}"></label>
   <div class="note-edit-color"><span>Color</span>${swatches("ncolor",n.color)}</div>
   </section></details>`;
-  const view=checklistFirst?`${title}${checklist}<details class="note-disclosure" data-detail="writing"><summary>${ic("note")}<span>Notes and images</span></summary>${writing}</details>${reminder}`:`${title}${writing}${checklist}${reminder}`;
+  const view=checklistFirst?`${title}${checklist}${hasWriting(n)?`<details class="note-disclosure" data-detail="writing"><summary>${ic("note")}<span>Notes and images</span></summary>${writing}</details>`:""}${hasReminder(n)?reminder:""}`:`${title}${writing}${hasChecklist(n)?checklist:""}${hasReminder(n)?reminder:""}`;
   h=`<div class="note-content">${back}${view}${details}</div>
   `}}
  if(ui.v==="shortcuts"){
@@ -491,8 +500,10 @@ async function setNoteReminder(note){
  const dueAt=new Date(day+"T"+time).getTime();
  if(!day||!time||!Number.isFinite(dueAt)){status.textContent="Choose a date and time.";return}
  try{
-  const existing=reminderState?.items.find(item=>item.id===note.reminderId&&!item.completedAt);
+  const existing=[...(reminderState?.items??[]),...(reminderState?.paused??[])].find(item=>item.id===note.reminderId&&!item.completedAt);
+  if(existing?.paused&&dueAt<=Date.now()){status.textContent="Choose a future date and time to resume this reminder.";return}
   const saved=await api.reminderSave({id:existing?.id,title:note.title.slice(0,120),details:existing?.details??"",dueAt,repeat:$("#note-reminder-repeat").value,alarms:readAlarms($(".note-reminder"))});
+  if(existing?.paused)await api.reminderChange(saved.id,"resume");
   note.reminderId=saved.id;
   touch(note);save();
   await refreshReminderState();
@@ -500,6 +511,35 @@ async function setNoteReminder(note){
  }catch(error){
   status.textContent=error.message.replace(/^.*?Error: /,"");
  }
+}
+async function updateExtraSection(toggle){
+ const note=noteById(ui.nid);
+ const key=toggle.dataset.extra;
+ if(!note||!["showChecklist","showWriting","showReminder"].includes(key))return;
+ const enabled=toggle.checked;
+ toggle.disabled=true;
+ try{
+  if(key==="showReminder"&&note.reminderId){
+   const paused=reminderState?.paused?.find(item=>item.id===note.reminderId);
+   if(!enabled)await api.reminderChange(note.reminderId,"pause");
+   else if(paused&&(paused.completedAt||paused.dueAt>Date.now()))await api.reminderChange(note.reminderId,"resume");
+  }
+  note[key]=enabled;
+  save();flushSave();
+  if(key==="showReminder")await refreshReminderState();
+  render();
+  if(key==="showReminder"&&enabled&&reminderState?.paused?.some(item=>item.id===note.reminderId)){
+   const disclosure=$('[data-detail="reminder"]');
+   if(disclosure&&ui.nid===note.id){
+    disclosure.open=true;
+    $("#note-reminder-status").textContent="Choose a future date and time to resume this reminder.";
+   }
+  }
+ }catch(error){
+  toggle.checked=!enabled;
+  const status=$("#extra-status");
+  if(status){status.hidden=false;status.textContent=error.message}
+ }finally{toggle.disabled=false}
 }
 async function clearNoteReminder(note){
  if(!note.reminderId)return;
@@ -780,7 +820,7 @@ function isCreatingItem(){
  return ui.v==="capture"||ui.v==="reminder-edit"&&!ui.reminderId;
 }
 function open(v,x={},finishCreation=false){
- if(v==="editor"){const note=noteById(x.nid??ui.nid);x={...x,expandedNote:note?.kind==="note"&&!note.reminderId}}
+ if(v==="editor"){const note=noteById(x.nid??ui.nid);x={...x,expandedNote:note?.kind==="note"}}
  if(v==="reminder-edit")x={...x,expandedNote:false};
  if(isCreatingItem()&&!finishCreation)return;
  const folderAddAnchor=v==="capture"&&x.captureFolder?$('[data-a="folder-capture"]')?.getBoundingClientRect():null;
@@ -897,7 +937,7 @@ async function restoreDeleted(kind,id){
 const touch=n=>n.touched=Date.now();
 function addNote(t,folder,kind="note",text="",reminderId){
  const items=kind==="checklist"?text.split(/\r?\n/).map(line=>line.trim()).filter(Boolean).map(t=>({t,d:false})):[];
- const n={id:id(),title:t,kind,icon:defaultNoteIcon(kind),body:kind==="note"?text:"",color:defaultColor(kind),items,folder:folder||null,due:null,created:Date.now(),touched:Date.now(),reminderId};D.notes.push(n);save();return n}
+ const n={id:id(),title:t,kind,icon:defaultNoteIcon(kind),body:kind==="checklist"?"":text,color:defaultColor(kind),items,folder:folder||null,due:null,created:Date.now(),touched:Date.now(),reminderId};D.notes.push(n);save();return n}
 document.addEventListener("submit",async event=>{
  if(event.target.id==="reminder-form"){event.preventDefault();void saveReminder(event.target);return}
  if(event.target.id!=="capture-form")return;
@@ -914,7 +954,7 @@ document.addEventListener("submit",async event=>{
   button.disabled=true;
   try{
    const reminder=await api.reminderSave({title:title.slice(0,120),details:text,dueAt:new Date(fields.get("date")+"T"+fields.get("time")).getTime(),repeat:fields.get("repeat")});
-   const note=addNote(title,folder,"note",text,reminder.id);
+   const note=addNote(title,folder,"reminder",text,reminder.id);
    void refreshReminderState();
    if(form.isConnected)open("editor",{nid:note.id},true);
   }catch(error){
@@ -1004,6 +1044,7 @@ document.addEventListener("click",e=>{const t=e.target.closest("[data-a]");if(!t
  else if(a==="folder-capture")openCapture(d.id);
  else if(a==="preview-note"){ui.previewId=d.id;render()}
  else if(a==="edit-folder-note"){
+  if(e.target.closest("[data-preview-add]"))return;
   const writing=t.querySelector(".note-preview-input");
   if(!writing||writing.contains(e.target))return;
   writing.focus();
@@ -1069,6 +1110,7 @@ document.addEventListener("click",e=>{const t=e.target.closest("[data-a]");if(!t
  else if(a=="tg"){D.set[d.k]=!D.set[d.k];if(d.k=="login")api.login(D.set.login);if(d.k=="peek")armPeek();save();render();panel()}
 });
 document.addEventListener("change",e=>{
+ if(e.target.dataset.extra){void updateExtraSection(e.target);return}
  if(e.target.dataset.shortcut){D.set.shortcuts={...(D.set.shortcuts??{}),[e.target.dataset.shortcut]:e.target.value.trim()};save();return}
  if(e.target.id==="dock-display"){
   D.set.displayId=e.target.value;
@@ -1179,6 +1221,17 @@ function editChecklistEntry(note,index,button){
  input.select();
 }
 document.addEventListener("keydown",e=>{
+ if(e.key==="Enter"&&!e.isComposing&&e.target.matches("[data-preview-add]")){
+  e.preventDefault();
+  const note=noteById(e.target.dataset.previewAdd);
+  const text=e.target.value.trim();
+  if(note&&text&&hasChecklist(note)){
+   note.items.push({t:text,d:false});
+   touch(note);save();render();
+   $("[data-preview-add]")?.focus();
+  }
+  return;
+ }
  if(e.target.matches(".inline-note-title")&&e.key==="Enter"&&!e.isComposing){
   e.preventDefault();e.target.blur();flushSave();closeTop();return;
  }
@@ -1894,7 +1947,9 @@ function seedSamples(){
  delete D.set.mode;
  for(const note of D.notes){
   delete note.mode;
-  note.kind=note.kind==="checklist"?"checklist":(note.items.length&&!(note.body??"").trim()?"checklist":"note");
+  if(!["note","checklist","reminder"].includes(note.kind)){
+   note.kind=note.items.length&&!(note.body??"").trim()?"checklist":"note";
+  }
  }
  }else{seedSamples()}
  applyColorDefaults();expireDeletedItems();save();

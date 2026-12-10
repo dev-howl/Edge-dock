@@ -114,7 +114,7 @@ function startReminders(dock) {
   }
 
   ipcMain.handle('reminder-state', event => validDock(event)
-    ? { items: store.list(), deleted: store.deleted(), settings: store.preferences() }
+    ? { items: store.list(), paused: store.list(true).filter(item => item.paused), deleted: store.deleted(), settings: store.preferences() }
     : null);
   ipcMain.handle('reminder-save', (event, input) => {
     if (!validDock(event)) return null;

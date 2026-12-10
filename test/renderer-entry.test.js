@@ -47,7 +47,8 @@ test('empty and populated folders render panel contents with a drag control', ()
     deletePreviewButton: () => '',
     esc: value => value,
   });
-  vm.runInContext(dragSource + '\n' + panelSource, context);
+  const sectionHelpers = script.slice(script.indexOf('const hasChecklist='), script.indexOf('const folderProgress='));
+  vm.runInContext(dragSource + '\n' + sectionHelpers + '\n' + panelSource, context);
   vm.runInContext('panel()', context);
   assert.match(panel.innerHTML, /Projects/);
   assert.match(panel.innerHTML, /Add a note or drag one/);
@@ -56,4 +57,13 @@ test('empty and populated folders render panel contents with a drag control', ()
   vm.runInContext('panel()', context);
   assert.match(panel.innerHTML, /folder-note-list/);
   assert.match(panel.innerHTML, /Draft body/);
+  assert.doesNotMatch(panel.innerHTML, /data-preview-add/);
+  data.notes[0].showChecklist = true;
+  data.notes[0].items = [{ t: 'First task', d: false }];
+  vm.runInContext('panel()', context);
+  assert.match(panel.innerHTML, /First task/);
+  assert.match(panel.innerHTML, /data-preview-add/);
+  data.notes[0].showChecklist = false;
+  vm.runInContext('panel()', context);
+  assert.doesNotMatch(panel.innerHTML, /First task|data-preview-add/);
 });
