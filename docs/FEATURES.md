@@ -26,7 +26,7 @@ This guide describes the current app behavior and the controls available in the 
 
 | | Section | What you'll find |
 | --- | --- | --- |
-| 1 | [The dock](#1-noted) | Edges, peek mode, window placement, and focus |
+| 1 | [The dock](#1-noted) | Edges, Peek mode and its hidden strip, window placement, and focus |
 | 2 | [Items and folders](#2-items-and-folders) | Notes, checklists, reminders, and folders |
 | 3 | [Add item and quick capture](#3-add-item-and-quick-capture) | The Add item menu and the global shortcut |
 | 4 | [Search](#4-search) | Find anything by title or content |
@@ -62,6 +62,26 @@ The dock is the app's home surface.
 ### Peek mode
 
 Peek mode collapses the dock to a small edge strip when noted. loses focus. Moving the pointer to the strip wakes the dock. The dock remains interactive while it is revealed, and the app waits briefly after interaction before hiding again.
+
+<table>
+  <tr>
+    <th>Revealed</th>
+    <th>Hidden</th>
+  </tr>
+  <tr>
+    <td align="center"><img src="screenshots/dock.png" width="105" alt="The full noted. dock, revealed"></td>
+    <td align="center"><img src="screenshots/peek-hidden.png" width="23" alt="The noted. dock collapsed to a slim edge strip with small colored dots while Peek mode is on"></td>
+  </tr>
+</table>
+
+#### Hidden state
+
+While hidden, the dock is reduced to a slim dark strip along its edge, so it takes up almost no screen space and never covers the window you are working in.
+
+- The strip stays on the same edge and at the same vertical position as the full dock.
+- Small colored dots on the strip hint at the items on your dock, so you can still see at a glance that noted. is there.
+- Hover the strip to reveal the full dock. It hides again shortly after you move away or switch to another app.
+- Turn Peek mode on or off in **Settings**. With Peek mode off, the dock stays fully visible.
 
 ### Window placement and focus
 
@@ -256,7 +276,7 @@ The app uses a dark, glass-first visual system. The light theme is not part of t
 Settings include:
 
 - Glass opacity.
-- Peek mode.
+- Peek mode, which hides the dock as a slim edge strip when noted. is not in focus.
 - Always on top.
 - Dock edge and size.
 - Vertical dock position on side edges.
