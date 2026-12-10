@@ -1,51 +1,95 @@
-# noted.
+<div align="center">
+  <img src="assets/icon.png" width="96" height="96" alt="noted. app icon">
 
-noted. is a glass-style sticky note dock for Windows and macOS. Capture ideas with a global shortcut, organize notes into folders, and see checklist progress and deadlines at a glance.
+  <h1>noted.</h1>
+  <p><strong>A quiet, glassy home for the things you want to remember.</strong></p>
+  <p>Keep notes, checklists, folders, images, and reminders one gesture away on Windows and macOS.</p>
 
-## Install
+  <a href="https://github.com/dev-howl/noted/releases/download/0.1.4/noted-0.1.4-macos-universal.dmg"><img alt="Download for macOS" src="https://img.shields.io/badge/Download-macOS-1f2937?style=for-the-badge&logo=apple"></a>
+  <a href="https://github.com/dev-howl/noted/releases/download/0.1.4/noted-0.1.4-windows-x64.exe"><img alt="Download for Windows" src="https://img.shields.io/badge/Download-Windows-2563eb?style=for-the-badge&logo=windows&logoColor=white"></a>
 
-Download the installer for your platform from [GitHub Releases](https://github.com/dev-howl/noted/releases).
+  <p><a href="https://github.com/dev-howl/noted/releases/latest">Latest release</a> · <a href="#features">Features</a> · <a href="#build-from-source">Build from source</a></p>
+</div>
 
-- **Windows (x64)** uses an NSIS `.exe` installer.
-- **macOS (Intel and Apple Silicon)** uses one universal `.dmg` for both architectures.
+---
 
-## Run from source
+## Features
+
+| | |
+| --- | --- |
+| **A dock that stays out of the way** | Pin noted. to an edge, peek it on hover, drag it vertically, and let the dock grow horizontally as your collection grows. |
+| **Notes that feel like notes** | Write rich text, paste or drag in images, resize the writing area, and open a distraction-free expanded editor when you need more room. |
+| **Folders with split preview** | Group related items in folders. Browse compact item icons on the left and edit the selected note directly in the preview. |
+| **Notes, checklists, and reminders** | Create each item type from one compact Add item flow. Checklists keep progress, while reminders support deadlines, extra alarms, recurrence, snooze, and completion. |
+| **Personal assistant reminders** | Receive focused alerts with Complete, Snooze 15 minutes, and Close actions, plus morning, evening, and weekly planning reports. |
+| **Keyboard-first workflow** | Quick capture, search, formatting shortcuts, editable shortcut reference, drag-and-drop ordering, and direct inline editing keep the mouse optional. |
+| **Glass you can tune** | Set opacity, peek mode, always-on-top behavior, title privacy, startup, notification sound, and the display used by the dock. |
+| **Local-first and private** | Notes, images, reminders, and preferences stay in the app's local data directory. No account or cloud sync is required. |
+
+## Get started
+
+1. Install noted. for your platform and launch it.
+2. Press **Ctrl/⌘ + Shift + N** or choose **Add item** from the dock.
+3. Choose **Note**, **Checklist**, or **Reminder**, enter a title and details, then save.
+4. Drag items into folders, reorder them on the dock, or open Settings to tune the dock to your workspace.
+
+## Downloads
+
+| Platform | Installer | Requirements |
+| --- | --- | --- |
+| macOS | [Universal DMG](https://github.com/dev-howl/noted/releases/download/0.1.4/noted-0.1.4-macos-universal.dmg) | Intel or Apple Silicon |
+| Windows | [Windows x64 installer](https://github.com/dev-howl/noted/releases/download/0.1.4/noted-0.1.4-windows-x64.exe) | 64-bit Windows |
+
+The macOS installer contains both Intel and Apple Silicon builds. If macOS blocks the first launch, approve noted. in **System Settings → Privacy & Security**.
+
+## Build from source
+
+### Requirements
+
+- Node.js and npm.
+- Windows to build the Windows installer.
+- macOS to build the Universal macOS installer.
+
+### Run the desktop app
 
 ```sh
+git clone https://github.com/dev-howl/noted.git
+cd noted
 npm install
 npm start
 ```
 
-## Test
+### Test and package
 
 ```sh
 npm test
+npm run dist -- --win nsis --x64 --publish never
+npm run dist -- --mac dmg --universal --publish never
 ```
 
-## Build installers
+The **Build and publish installers** workflow builds both installers from a release tag, verifies their architectures, and attaches them to the matching GitHub release.
 
-Build each installer on its corresponding operating system.
+## Architecture
 
-| Platform | Command |
-| --- | --- |
-| Windows | `npm run dist -- --win nsis --x64 --publish never` |
-| macOS | `npm run dist -- --mac dmg --universal --publish never` |
+- **Desktop shell:** Electron handles the native window, tray/menu bar integration, global shortcuts, notifications, local storage, and updates.
+- **Interface:** The dock and editor are built with HTML, CSS, and JavaScript. The visual system uses translucent glass, compact controls, and OS-aware edge positioning.
+- **Storage:** Notes, embedded images, checklist state, reminder schedules, and preferences are stored locally in Electron's user-data directory.
+- **Installers:** electron-builder produces a Windows x64 NSIS installer and a Universal macOS DMG.
 
-The **Build and publish installers** GitHub Actions workflow builds from an existing release tag, verifies the packaged architectures, and attaches the two installers to that release.
+## Privacy and data
 
-## Use
+noted. is local-first. Your notes and images are not uploaded by the app. Reminder notifications and reports are generated locally. The updater checks GitHub Releases only when update checking is enabled; it does not transmit your note contents.
 
-- Press Ctrl/⌘+Shift+N or open Quick Capture from the dock. Choose **Note** or **Checklist**, enter a title, and press Enter.
-- Add a divider from the plus menu and drag it between dock items. Right-click it to remove it.
-- Open a folder to browse its notes in Split Preview. Edit note text and check off tasks directly in the preview. The bottom expand strip opens the full-size editor. Folder note icons stack beneath their folder.
-- Use the pencil to edit a note's title, folder, deadline, icon, or color. Resize the note from its corner and add images using the picker, clipboard, or drag and drop. Double-click an image to preview or copy it at full size.
-- Click a folder's name to rename it, or click its icon to choose a new icon and color.
-- Rings are yellow for notes and purple for checklists, and reminders are red; edit an item to change its color. Checklist rings show completed tasks, and folder rings combine checklist progress across their notes. A clock badge marks a deadline.
-- Use Settings for dock position and size, peek mode, always on top, glass opacity, title blur, and start at login. Glass opacity runs from frosted, blurred glass at 0% to solid black at 100%.
-- Press the blue search button above the plus button to search notes and folders, or just start typing.
-- Settings > Updates shows the installed version and checks GitHub Releases for a newer one, automatically at launch unless you turn that off. A blue dot on the settings icon marks an available update. **Download & install** fetches and prepares the update in the background, then the button becomes **Restart**. One click on Restart installs it and reopens noted. (a silent installer on Windows, an app swap on macOS). The release must contain the `windows-x64.exe` and `macos-universal.dmg` files that the installer workflow attaches.
-- Icons include the letters A to Z and the numbers 0 to 9.
-- Add a reminder from the plus menu or open Reminders from the bell or tray. Add a name, details, a local date and time, and any extra alarms. Due alerts can be completed, snoozed for 15 minutes, or closed while leaving the reminder pending.
-- Notification settings control sound (noted. plays its own chime, `assets/ping.wav`, regenerated with `node tools/generate-ping.js`), and the **Test** button shows a sample alert. They also control which displays dim, and the report schedules. The defaults are a daily morning list at 08:00, a Monday weekly plan at 08:00, and a daily evening review at 20:00. Keep noted. running in the tray for on-time delivery. Missed alerts are checked when the app resumes or restarts.
-- On first run noted. fills itself with lorem ipsum samples (two folders, a note, a checklist and reminders) so you can try everything. Delete `notes.json` and `reminders.json` in the user data directory to see them again.
-- Notes, images, and preferences are stored locally in `notes.json` in the app's user data directory. The tray or menu bar provides Show dock, Quick capture, and Quit.
+## Updates and releases
+
+Installed copies can check GitHub Releases automatically and from **Settings → Updates**. Updates are downloaded only after you choose **Download & install**, and the app restarts after you confirm.
+
+To prepare a release, update `package.json`, run the tests, create a matching tag, and push it. The installer workflow stages the Windows and macOS artifacts on that release for review before publishing.
+
+## Contributing
+
+Issues and pull requests are welcome. Include the operating system, app version, and clear reproduction steps for bugs. Please do not include private note contents, screenshots containing sensitive information, or local user-data files.
+
+## License
+
+No license has been declared yet. Contact the repository owner before redistributing or incorporating noted. into another product.
