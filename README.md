@@ -8,7 +8,7 @@
   <a href="https://github.com/dev-howl/noted/releases/download/0.1.4/noted-0.1.4-macos-universal.dmg"><img alt="Download for macOS" src="https://img.shields.io/badge/Download-macOS-1f2937?style=for-the-badge&logo=apple"></a>
   <a href="https://github.com/dev-howl/noted/releases/download/0.1.4/noted-0.1.4-windows-x64.exe"><img alt="Download for Windows" src="https://img.shields.io/badge/Download-Windows-2563eb?style=for-the-badge&logo=windows&logoColor=white"></a>
 
-  <p><a href="https://github.com/dev-howl/noted/releases/latest">Latest release</a> · <a href="#features">Features</a> · <a href="#build-from-source">Build from source</a></p>
+  <p><a href="https://github.com/dev-howl/noted/releases/latest">Latest release</a> · <a href="docs/FEATURES.md">Full feature guide</a> · <a href="#build-from-source">Build from source</a></p>
 </div>
 
 ---
@@ -32,6 +32,8 @@
 2. Press **Ctrl/⌘ + Shift + N** or choose **Add item** from the dock.
 3. Choose **Note**, **Checklist**, or **Reminder**, enter a title and details, then save.
 4. Drag items into folders, reorder them on the dock, or open Settings to tune the dock to your workspace.
+
+For the complete behavior reference, see the [full feature guide](docs/FEATURES.md).
 
 ## Downloads
 
