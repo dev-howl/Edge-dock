@@ -50,6 +50,7 @@ function repositionOverlay() {
   const previous = win.getBounds();
   const next = overlayBounds();
   win.setBounds(next);
+  if (alwaysOnTop || win.isFocused()) raiseOverlay();
   for (const zone of pointerZones) {
     zone.left += next.x - previous.x;
     zone.right += next.x - previous.x;
@@ -61,8 +62,21 @@ function repositionOverlay() {
 
 function applyAlwaysOnTop() {
   if (!win || win.isDestroyed()) return;
-  if (alwaysOnTop) win.setAlwaysOnTop(true, 'floating');
+  if (alwaysOnTop) win.setAlwaysOnTop(true, 'pop-up-menu');
   else win.setAlwaysOnTop(false);
+  if (alwaysOnTop || win.isFocused()) raiseOverlay();
+}
+
+function raiseOverlay() {
+  if (win && !win.isDestroyed() && win.isVisible()) win.moveTop();
+}
+
+function showDock() {
+  if (!win || win.isDestroyed()) return;
+  if (win.isMinimized()) win.restore();
+  win.show();
+  win.focus();
+  raiseOverlay();
 }
 
 function createWindow() {
@@ -80,8 +94,10 @@ function createWindow() {
     alwaysOnTop, skipTaskbar: hideAppIcon, show: false,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, spellcheck: false },
   });
-  applyAlwaysOnTop();
   win.setVisibleOnAllWorkspaces(true, { skipTransformProcessType: true });
+  applyAlwaysOnTop();
+  win.on('focus', raiseOverlay);
+  win.on('show', () => { if (alwaysOnTop) raiseOverlay(); });
   win.setIgnoreMouseEvents(true, { forward: true });
   win.loadFile(path.join(__dirname, 'index.html'));
   win.once('ready-to-show', () => win.show());
@@ -125,12 +141,8 @@ function createTray() {
   updateTrayTheme();
 }
 
-function showCapture() { win.show(); win.focus(); win.webContents.send('capture'); }
-app.on('second-instance', () => {
-  if (!win || win.isDestroyed()) return;
-  win.show();
-  win.focus();
-});
+function showCapture() { showDock(); win.webContents.send('capture'); }
+app.on('second-instance', showDock);
 
 app.whenReady().then(() => {
   if (!primaryInstance) return;
@@ -144,16 +156,15 @@ app.whenReady().then(() => {
   createTray();
   tray.setToolTip('noted.');
   tray.setContextMenu(Menu.buildFromTemplate([
-    { label: 'Show dock', click: () => win.show() },
+    { label: 'Show dock', click: showDock },
     { label: 'Quick capture', click: showCapture },
-    { label: 'Reminders', click: () => { win.show(); win.focus(); win.webContents.send('open-reminders'); } },
+    { label: 'Reminders', click: () => { showDock(); win.webContents.send('open-reminders'); } },
     { type: 'separator' },
     { label: 'Quit', click: () => app.quit() },
   ]));
   globalShortcut.register('CommandOrControl+Shift+N', showCapture);
   globalShortcut.register('CommandOrControl+Shift+F', () => {
-    win.show();
-    win.focus();
+    showDock();
     win.webContents.send('open-search');
   });
 });
@@ -271,6 +282,7 @@ function watchPointer(zones, restoreInput = false) {
     }
     stopPeekWatch();
     win.setIgnoreMouseEvents(false);
+    if (alwaysOnTop && !restoreInput) raiseOverlay();
     win.webContents.send(restoreInput ? 'overlay-input-ready' : 'peek-wake');
   };
   if (restoreInput) poll();
