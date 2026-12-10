@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="assets/icon.png" width="96" height="96" alt="noted. app icon">
+  <img src="assets/pin-and-ping.png" width="96" height="96" alt="noted. app icon">
 
   <h1>noted.</h1>
   <p><strong>A quiet, glassy home for the things you want to remember.</strong></p>
